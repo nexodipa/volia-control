@@ -1,36 +1,22 @@
-# Volia Control
+# VOLIA Control | Operaciones para insumos médicos
 
-**Live app:** https://nexodipa.github.io/volia-control/
+Caso de portafolio sobre cómo un equipo pequeño puede seguir una cotización, revisar sus documentos y conectar ese trabajo con inventario y cobros. El repositorio documenta un sistema hecho para VOLIA S.A.S.; la vista pública es un recorrido del modo local, no acceso al entorno operativo del cliente.
 
-## 60-second pitch
+[Explorar la vista pública](https://nexodipa.github.io/volia-control/) · [Guía de uso](GUIA_USUARIO.md) · [Política de seguridad](SECURITY.md) · [English overview](#english-overview)
 
-**Problem.** A small medical-supplies company (Volia S.A.S.) ran quotes, tenders, inventory, collections and regulatory paperwork across spreadsheets, e-mail and paper, and lost time and money to missed deadlines and re-typed data.
+**Para probarlo:** abre «Nueva cotización», añade un artículo ficticio y revisa el subtotal, los descuentos y el PDF antes de compartirlo. La vista pública no es para guardar ni subir datos reales. Evita usar nombres, expedientes, facturas u otros documentos de pacientes o clientes.
 
-**Solution.** A web system I designed and maintain for a four-person team: a quote builder (PDF, Word and CSV export), a local OCR document audit, a public-procurement tender tracker, inventory, finance and regulatory modules, and automated e-mail alerts for overdue payments and expiring documents.
+## Decisiones de diseño
 
-**Stack.** TypeScript (about 18,000 lines), React, Next.js, Cloudflare Workers and D1 with Drizzle ORM, Cloudflare Access with role-based permissions, Tesseract.js for local OCR, GitHub Actions for a monthly public-procurement (SERCOP) data refresh with validation and human review, and an automated test suite.
+- **Cotizador:** centraliza precios y condiciones y exporta a PDF, Word o CSV. La revisión final queda en manos del equipo.
+- **OCR:** la lectura se ejecuta en el navegador; los valores detectados se revisan contra el documento original. Esto no significa que todos los módulos operen sin servidor.
+- **Dos entornos:** la vista pública puede usar almacenamiento local. El despliegue operativo tiene configuración separada, con Cloudflare Workers, D1 y control de acceso. El respaldo local no sincroniza dispositivos y el PIN local no cifra los registros.
 
-**Decisions worth a look.**
-1. OCR runs in the browser, so client documents never leave the user's machine.
-2. Server-side authentication and roles, so each person only sees and edits what their role allows.
-3. External data (SERCOP) is validated and reviewed by a person before it reaches the catalog.
+## English overview
 
-Built with the owner's verbal authorization to document this case study publicly. Real client data is never committed to this repository.
+VOLIA Control is an operations case study for a medical-supplies team. It brings quotes, document checks, inventory and collections into one workspace. Try the [public local-mode preview](https://nexodipa.github.io/volia-control/) using fictional inputs only. It is separate from the authenticated operational deployment, and OCR outputs still require human review.
 
 ---
-
-## Documentación en español
-
-Sistema local de gestión comercial, operativa y financiera para **VOLIA S.A.S.** Permite preparar cotizaciones, auditar documentos, controlar cirugías y cobros, administrar inventario, registrar movimientos, revisar indicadores financieros y generar documentos institucionales.
-
-## Principios del sistema
-
-- **Local primero:** los registros permanecen en el navegador de la computadora utilizada.
-- **Sin consumo de API:** el OCR funciona con componentes incluidos en la aplicación.
-- **Privacidad:** los expedientes no se envían a un servicio externo de inteligencia artificial.
-- **Accesibilidad:** texto grande activado por defecto, alto contraste opcional, instrucciones paso a paso y controles amplios.
-- **Trazabilidad:** las operaciones importantes quedan registradas en un historial local.
-- **Respaldo:** la información puede descargarse y restaurarse mediante un archivo de seguridad.
 
 ## Módulos
 
@@ -76,7 +62,7 @@ Las pruebas verifican la compilación, fecha empresarial de Quito, seguridad de 
 
 ## Información y respaldos
 
-Los respaldos y preferencias locales se guardan en `localStorage`. Esto significa:
+En modo local, los registros dependen del almacenamiento del navegador. Descargue una copia de respaldo fuera del navegador antes de borrar datos o cambiar de equipo. Esto significa:
 
 1. Cada navegador y computadora conserva su propia base local.
 2. Borrar los datos del navegador elimina los registros si no existe respaldo.
