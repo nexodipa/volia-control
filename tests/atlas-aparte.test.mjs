@@ -19,6 +19,15 @@ test("el Atlas aparte se compila y su catálogo público no lleva precios, canti
   assert.ok(!existsSync(`${root}atlas-aparte/dist/data/hecam-2026.json`));
   assert.ok(existsSync(`${root}atlas-aparte/dist/index.html`));
   assert.ok(existsSync(`${root}atlas-aparte/dist/manifest.webmanifest`));
+  const payload = readFileSync(`${root}atlas-aparte/dist/atlas-precache.js`, "utf8");
+  const precache = JSON.parse(payload.match(/^self\.ATLAS_PRECACHE = (.+);\s*$/)[1]);
+  assert.match(precache.release, /^[a-f0-9]{16}$/);
+  assert.ok(precache.files.includes("/"));
+  assert.ok(precache.files.includes("/data/hecam-catalogo.json"));
+  assert.ok(precache.files.some((f) => /^\/assets\/.*\.js$/.test(f)));
+  assert.ok(precache.files.some((f) => /^\/assets\/.*\.css$/.test(f)));
+  assert.ok(!precache.files.some((f) => /hecam-2026|osteo-scene|three\.module/.test(f)), "no precargar precios ni escenas 3D");
+  for (const file of precache.files.filter((x) => x !== "/")) assert.ok(existsSync(`${root}atlas-aparte/dist${file}`), file);
   assert.ok(readdirSync(`${root}atlas-aparte/dist/assets`).some((f) => /^osteo-scene-femur/.test(f)), "falta la escena del fémur");
 });
 

@@ -6,6 +6,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 
 const root = resolve(import.meta.dirname, "..");
 const app = join(root, "atlas-aparte");
@@ -39,4 +40,19 @@ if (existsSync(join(root, "public", "fonts", font))) copyFileSync(join(root, "pu
 const isWin = process.platform === "win32";
 const res = spawnSync(isWin ? "npx.cmd" : "npx", ["vite", "build", "--config", join(app, "vite.config.ts")], { cwd: root, stdio: "inherit", shell: isWin });
 if (res.status !== 0) fail("Falló la compilación del Atlas.");
+// 5. Guardar en la primera visita los recursos necesarios para arrancar sin conexión.
+// La escena 3D sigue siendo opcional y se descarga bajo demanda.
+const dist = join(app, "dist");
+const html = readFileSync(join(dist, "index.html"), "utf8");
+const staticAssets = Array.from(html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.(?:js|css))"/g), (m) => m[1]);
+if (!staticAssets.some((url) => url.endsWith(".js")) || !staticAssets.some((url) => url.endsWith(".css"))) {
+  fail("No se encontraron los recursos de entrada del Atlas.");
+}
+const files = [...new Set(["/", "/index.html", "/manifest.webmanifest", "/favicon.svg", "/app-icon-192.png", "/app-icon-512.png", "/app-icon-maskable-512.png", "/apple-touch-icon.png", "/data/hecam-catalogo.json", ...staticAssets])];
+const localPath = (url) => join(dist, url === "/" ? "index.html" : url.slice(1));
+const fontUrl = "/fonts/figtree-latin-wght-normal.woff2";
+if (existsSync(localPath(fontUrl))) files.push(fontUrl);
+const rev = createHash("sha256");
+for (const url of [...files, "/service-worker.js"]) rev.update(url).update(readFileSync(localPath(url)));
+writeFileSync(join(dist, "atlas-precache.js"), `self.ATLAS_PRECACHE = ${JSON.stringify({ release: rev.digest("hex").slice(0, 16), files })};\n`);
 console.log(`\n✔ Atlas compilado en ${join(app, "dist")} (${items.length} ítems en el catálogo público, sin precios).`);

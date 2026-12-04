@@ -47,6 +47,8 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const holder = useRef<HTMLDivElement>(null);
   const scene = useRef<SceneController | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [viewerMode, setViewerMode] = useState<"3d" | "lite">("3d");
+  const lite = viewerMode === "lite" || status === "error";
   const [tab, setTab] = useState<Tab>("explorar");
   const [regionId, setRegionId] = useState("radius");
   const reg = atlasRegion(regionId);
@@ -71,8 +73,13 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   // La escena se crea al elegir la región; `three` se descarga solo al abrir este módulo.
   const sceneId = reg.sceneId;
   useEffect(() => {
+    if (lite || !holder.current) return;
+    const container = holder.current;
     let alive = true;
     let controller: SceneController | null = null;
+    const onContextLost = () => { if (alive) setStatus("error"); };
+    // The canvas is created by the engine, so catch its non-bubbling event on the holder.
+    container.addEventListener("webglcontextlost", onContextLost, true);
     (async () => {
       try {
         const [sceneMod, THREE, controlsMod] = await Promise.all([
@@ -80,8 +87,8 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
           import("three"),
           import("three/examples/jsm/controls/OrbitControls.js"),
         ]);
-        if (!alive || !holder.current) return;
-        controller = sceneMod.createScene(THREE, controlsMod.OrbitControls, holder.current, {
+        if (!alive) return;
+        controller = sceneMod.createScene(THREE, controlsMod.OrbitControls, container, {
           onSelect: (z) => { setZone(z); if (z) setTab("explorar"); },
         });
         scene.current = controller;
@@ -90,10 +97,21 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
         if (alive) setStatus("error");
       }
     })();
-    return () => { alive = false; controller?.dispose(); scene.current = null; };
-  }, [sceneId]);
+    return () => {
+      alive = false;
+      container.removeEventListener("webglcontextlost", onContextLost, true);
+      controller?.dispose();
+      if (scene.current === controller) scene.current = null;
+    };
+  }, [sceneId, lite]);
 
-  useEffect(() => { scene.current?.setSelected(zone); }, [zone, status]);
+  // Replay the current selections when a scene becomes ready, including changes
+  // made during loading or in the lightweight view. Fracture comes before reduction.
+  useEffect(() => { if (status === "ready" && !lite) scene.current?.setFracture(fracture); }, [fracture, status, lite]);
+  useEffect(() => { if (status === "ready" && !lite) scene.current?.setReduced(reduced); }, [fracture, reduced, status, lite]);
+  useEffect(() => { if (status === "ready" && !lite) scene.current?.setImplants(shown); }, [shown, status, lite]);
+  useEffect(() => { if (status === "ready" && !lite) scene.current?.setView(view); }, [view, status, lite]);
+  useEffect(() => { if (status === "ready" && !lite) scene.current?.setSelected(zone); }, [zone, status, lite]);
 
   // Los precios se cargan solo cuando se abre la pestaña de implantes.
   useEffect(() => {
@@ -121,7 +139,7 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const changeRegion = (id: string) => {
     if (id === regionId) return;
     const next = atlasRegion(id);
-    setStatus("loading");
+    if (!lite) setStatus("loading");
     setRegionId(id);
     setView(next.firstView);
     setZone(null);
@@ -136,20 +154,20 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const pickFracture = (id: string) => {
     setFracture(id);
     setReduced(id === "none");
-    scene.current?.setFracture(id);
   };
-  const toggleReduction = (value: boolean) => {
-    setReduced(value);
-    scene.current?.setReduced(value);
-  };
+  const toggleReduction = (value: boolean) => setReduced(value);
   const toggleImplant = (id: string) => {
     const next = new Set(shown);
     if (next.has(id)) next.delete(id); else next.add(id);
     setShown(next);
-    scene.current?.setImplants(next);
     if (next.has(id) && !reduced) toggleReduction(true);
   };
-  const goView = (v: string) => { setView(v); scene.current?.setView(v); };
+  const goView = (v: string) => setView(v);
+  const open3d = () => {
+    if (!lite) return;
+    setStatus("loading");
+    setViewerMode("3d");
+  };
   const selectPart = (z: string) => {
     setZone(z);
     const v = reg.zoneView[z];
@@ -178,17 +196,44 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
       </div>
 
       <div className="atlas-stage">
-        <div className="atlas-viewer">
-          <div className="atlas-canvas" ref={holder} aria-label={reg.modelLabel} role="img" />
-          {status === "loading" && <div className="atlas-overlay">Cargando el modelo 3D…</div>}
-          {status === "error" && <div className="atlas-overlay">Este dispositivo no pudo mostrar el modelo 3D. Las lecciones y el quiz siguen disponibles.</div>}
-          <div className="atlas-views" role="group" aria-label="Vistas">
-            {reg.views.map((v) => (
-              <button key={v.id} type="button" className={view === v.id ? "active" : ""} onClick={() => goView(v.id)}>{v.label}</button>
-            ))}
+        <div className="atlas-visual">
+          <div className="atlas-mode" role="group" aria-label="Modo del visor">
+            <button type="button" aria-pressed={!lite} onClick={open3d}>
+              {status === "error" ? "Reintentar 3D" : "Vista 3D"}
+            </button>
+            <button type="button" aria-pressed={lite} onClick={() => setViewerMode("lite")}>Vista ligera</button>
           </div>
-          {status === "ready" && !zone && <div className="atlas-hint">Arrastre para girar, pellizque para acercar, toque para elegir una parte</div>}
-          {info && <div className="atlas-hint on">{info.name}</div>}
+          {lite ? (
+            <section className="atlas-lite" aria-label="Explorador ligero">
+              {status === "error" && <p className="atlas-lite-status" role="status">No se pudo mostrar el 3D. La vista ligera se abrió automáticamente.</p>}
+              <p className="atlas-lite-kicker">Explorador sin 3D</p>
+              <h3>{reg.label}</h3>
+              <p>Elige una zona para ver su ficha. Puedes seguir usando las lecciones, el quiz y el catálogo.</p>
+              <div className="atlas-parts" role="group" aria-label="Zonas de la vista ligera">
+                {reg.partButtons.map((id) => (
+                  <button key={id} type="button" className={zone === id ? "active" : ""} aria-pressed={zone === id}
+                    onClick={() => { selectPart(id); setTab("explorar"); }}>{reg.zones[id].name}</button>
+                ))}
+              </div>
+              <div className="atlas-lite-preview" aria-live="polite">
+                {info && <><b>{info.name}</b><p>{info.summary}</p></>}
+              </div>
+            </section>
+          ) : (
+            <div className="atlas-viewer">
+              <div className="atlas-canvas" ref={holder} aria-label={reg.modelLabel} role="img" />
+              {status === "loading" && <div className="atlas-overlay" role="status">Cargando el modelo 3D…</div>}
+              {status === "ready" && (
+                <div className="atlas-views" role="group" aria-label="Vistas">
+                  {reg.views.map((v) => (
+                    <button key={v.id} type="button" aria-pressed={view === v.id} className={view === v.id ? "active" : ""} onClick={() => goView(v.id)}>{v.label}</button>
+                  ))}
+                </div>
+              )}
+              {status === "ready" && !zone && <div className="atlas-hint">Arrastre para girar, pellizque para acercar, toque para elegir una parte</div>}
+              {status === "ready" && info && <div className="atlas-hint on">{info.name}</div>}
+            </div>
+          )}
         </div>
 
         <aside className="atlas-panel">
@@ -214,12 +259,12 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
               ) : (
                 <article className="atlas-card">
                   <h3>Elija una parte</h3>
-                  <p>Toque el hueso en el modelo, o elija una zona de la lista. Los implantes se explican en su pestaña.</p>
+                  <p>{lite ? "Elija una zona de la lista para leer su ficha." : "Toque el hueso en el modelo, o elija una zona de la lista."} Los implantes se explican en su pestaña.</p>
                 </article>
               )}
               <div className="atlas-parts" role="group" aria-label="Partes del hueso">
                 {reg.partButtons.map((z) => (
-                  <button key={z} type="button" className={zone === z ? "active" : ""} onClick={() => selectPart(z)}>{reg.zones[z].name.replace(/ \(.*\)$/, "")}</button>
+                  <button key={z} type="button" className={zone === z ? "active" : ""} aria-pressed={zone === z} onClick={() => selectPart(z)}>{reg.zones[z].name.replace(/ \(.*\)$/, "")}</button>
                 ))}
               </div>
               <table className="atlas-table">

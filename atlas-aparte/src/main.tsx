@@ -30,6 +30,7 @@ function App() {
 
 createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
 
-if ("serviceWorker" in navigator && location.protocol === "https:") {
+// Los navegadores también tratan localhost como contexto seguro para pruebas.
+if ("serviceWorker" in navigator && window.isSecureContext) {
   window.addEventListener("load", () => { navigator.serviceWorker.register("/service-worker.js").catch(() => {}); });
 }

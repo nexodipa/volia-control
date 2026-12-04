@@ -5591,6 +5591,18 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 .atlas-regions button { border: 1px solid #b9c9c5; background: #fff; border-radius: 999px; padding: 6px 14px; font-size: .84rem; cursor: pointer; color: var(--ink); }
 .atlas-regions button.active { background: #c92a3a; border-color: #c92a3a; color: #fff; }
 .atlas-stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .9fr); gap: 16px; align-items: start; }
+.atlas-visual { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.atlas-mode { display: flex; flex-wrap: wrap; gap: 8px; }
+.atlas-mode button { border: 1px solid #b9c9c5; background: #fff; color: var(--ink, #172525); border-radius: 9px; padding: 8px 14px; min-height: 44px; font: inherit; font-size: .88rem; cursor: pointer; }
+.atlas-mode button[aria-pressed="true"] { background: #77313a; border-color: #77313a; color: white; }
+.atlas-lite { display: grid; gap: 12px; border: 1px solid #d5e0dd; border-radius: 14px; background: #f8fbfa; color: #172525; padding: clamp(14px, 4vw, 28px); }
+.atlas-lite h3, .atlas-lite p { margin: 0; }
+.atlas-lite p { line-height: 1.5; }
+.atlas-lite-kicker { color: #77313a; font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.atlas-lite-status { padding: 9px 12px; background: #f9e9ec; color: #571c26; border-radius: 8px; }
+.atlas-lite .atlas-parts button { min-height: 44px; overflow-wrap: anywhere; }
+.atlas-lite-preview:not(:empty) { border-top: 1px solid #d5e0dd; padding-top: 12px; display: grid; gap: 4px; }
+.atlas-mode button:focus-visible, .atlas-lite button:focus-visible { outline: 3px solid #285b86; outline-offset: 2px; }
 .atlas-viewer { position: relative; border-radius: 14px; overflow: hidden; background: #15191b; border: 1px solid #0c0f10; }
 .atlas-canvas { height: min(72vh, 640px); min-height: 380px; width: 100%; }
 .atlas-overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: #d9dfe2; font-size: .92rem; background: rgba(21, 25, 27, .82); }
@@ -5647,7 +5659,7 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 .atlas-sources { font-size: .8rem; }
 .atlas-sources ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; }
 @media (max-width: 900px) {
-  .atlas-stage { grid-template-columns: 1fr; }
+  .atlas-stage { grid-template-columns: minmax(0, 1fr); }
   .atlas-canvas { height: 52vh; min-height: 320px; }
   .atlas-body { max-height: none; }
 }

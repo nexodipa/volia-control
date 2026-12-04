@@ -58,4 +58,9 @@ y sin Cloudflare Access: cualquiera con el enlace lo abre y puede instalarlo en 
   cantidad o contratista.
 - Los estilos salen de `app/globals.css` (bloque «Atlas de osteosíntesis») y el contenido, de `lib/osteo-*.ts`, así que un cambio en
   el Atlas de Volia Control se refleja en el aparte al volver a publicarlo.
+- Sin conexión: haga una primera visita con internet y espere a que el navegador termine de guardar la app. Al recargar sin
+  internet, quedan disponibles la vista ligera, las fichas, las lecciones, el quiz y el catálogo público. El 3D se descarga
+  bajo demanda, de modo que una región no visitada puede requerir conexión.
+- Para validar sin publicar, ejecute `node --test tests/atlas-aparte.test.mjs`. Puede servir `atlas-aparte/dist` en localhost
+  y probar una recarga en modo avión una vez que la app quede controlada por su service worker.
 - Para dejar de publicarlo: en el dashboard, **Workers & Pages** → `volia-atlas` → **Settings** → eliminar.
