@@ -1,5 +1,5 @@
 // Permite instalar el Atlas y abrirlo sin conexión después de la primera visita.
-// Páginas y datos: primero la red (para que una versión nueva se vea enseguida) y, sin red, la copia guardada.
+// Páginas y datos: primero la red; si falla la conexión o el servidor, reutiliza la copia guardada.
 // Archivos con huella en el nombre (js, css, fuentes, imágenes): primero la copia guardada.
 importScripts("/atlas-precache.js");
 const CACHE_PREFIX = "volia-atlas-";
@@ -36,6 +36,12 @@ self.addEventListener("fetch", (event) => {
     }
     try {
       const res = await fetch(req);
+      // Una respuesta de error del servidor no equivale a una excepción de red.
+      // Solo usar la copia de esta URL: no ocultar un error de otra página con la portada.
+      if (res.status >= 500 && res.status <= 599) {
+        const hit = await cache.match(req);
+        if (hit) return hit;
+      }
       if (res.ok) await cache.put(req, res.clone()).catch(() => {});
       return res;
     } catch {
