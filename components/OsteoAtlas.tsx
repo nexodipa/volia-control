@@ -28,6 +28,11 @@ const SCENES: Record<SceneId, () => Promise<{ createScene: SceneFactory }>> = {
   femur: () => import("./osteo-scene-femur"),
 };
 const PAGE = 40;
+const PROGRESS_KEY = "volia-osteo-learning-progress-v1";
+
+type RegionProgress = { lessons: string[]; bestQuiz: number | null };
+type LearningProgress = Record<string, RegionProgress>;
+const emptyProgress = (): LearningProgress => ({});
 
 const usd = (v?: number) => v === undefined || v === null ? "—" : new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD", maximumFractionDigits: v < 10 ? 2 : 0 }).format(v);
 const qty = (v?: number) => v === undefined || v === null ? "—" : new Intl.NumberFormat("es-EC", { maximumFractionDigits: 0 }).format(v);
@@ -67,6 +72,43 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const [lesson, setLesson] = useState<string | null>(null);
   const [answers, setAnswers] = useState<(number | undefined)[]>([]);
   const [step, setStep] = useState(0);
+  const [learningProgress, setLearningProgress] = useState<LearningProgress>(emptyProgress);
+  const [progressReady, setProgressReady] = useState(false);
+
+  // El avance educativo se guarda solo en este dispositivo; no incluye datos personales.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(PROGRESS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as LearningProgress;
+        if (parsed && typeof parsed === "object") setLearningProgress(parsed);
+      }
+    } catch { /* Un almacenamiento dañado no impide usar el atlas. */ }
+    setProgressReady(true);
+  }, []);
+
+  const regionProgress = learningProgress[regionId] ?? { lessons: [], bestQuiz: null };
+  const completedLessons = new Set(regionProgress.lessons);
+  const lessonPercent = reg.lessons.length ? Math.round(completedLessons.size / reg.lessons.length * 100) : 0;
+  const saveRegionProgress = (next: RegionProgress) => {
+    const all = { ...learningProgress, [regionId]: next };
+    setLearningProgress(all);
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch { /* El atlas sigue disponible si no hay espacio. */ }
+  };
+  const toggleLessonComplete = (id: string) => {
+    const lessons = new Set(regionProgress.lessons);
+    if (lessons.has(id)) lessons.delete(id); else lessons.add(id);
+    saveRegionProgress({ ...regionProgress, lessons: [...lessons] });
+  };
+
+  useEffect(() => {
+    if (!progressReady || !finished) return;
+    const current = learningProgress[regionId] ?? { lessons: [], bestQuiz: null };
+    if (current.bestQuiz !== null && current.bestQuiz >= result.pct) return;
+    const all = { ...learningProgress, [regionId]: { ...current, bestQuiz: result.pct } };
+    setLearningProgress(all);
+    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch { /* El resultado sigue visible aunque no se pueda guardar. */ }
+  }, [finished, learningProgress, progressReady, regionId, result.pct]);
 
   // La escena se crea al elegir la región; `three` se descarga solo al abrir este módulo.
   const sceneId = reg.sceneId;
@@ -175,6 +217,10 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
           ))}
         </div>
         <small>{publicMode ? "Material de formación de Volia." : "Material interno de formación."} Contenido pendiente de revisión por un traumatólogo; no reemplaza el criterio del cirujano.</small>
+        <div className="atlas-learning-progress" aria-live="polite">
+          <span>Lecciones: <b>{completedLessons.size}/{reg.lessons.length}</b> ({lessonPercent}%)</span>
+          <span>Mejor quiz: <b>{regionProgress.bestQuiz === null ? "Aún sin completar" : `${regionProgress.bestQuiz}%`}</b></span>
+        </div>
       </div>
 
       <div className="atlas-stage">
@@ -436,7 +482,10 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                     <span className="atlas-lesson-n">{i + 1}</span>
                     <span><b>{l.title}</b><small>{l.summary}</small></span>
                   </button>
-                  {lesson === l.id && <div className="atlas-lesson-body">{l.body.map((p) => <p key={p}>{p}</p>)}</div>}
+                  {completedLessons.has(l.id) && <span className="atlas-lesson-done" aria-label="Lección completada">Completada</span>}
+                  {lesson === l.id && <div className="atlas-lesson-body">{l.body.map((p) => <p key={p}>{p}</p>)}
+                    <button type="button" className="atlas-lesson-complete" aria-pressed={completedLessons.has(l.id)} onClick={() => toggleLessonComplete(l.id)}>{completedLessons.has(l.id) ? "Marcar como pendiente" : "Marcar lección como completada"}</button>
+                  </div>}
                 </article>
               ))}
               <details className="atlas-sources">
@@ -472,6 +521,7 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                 <article className="atlas-card">
                   <h3>{result.correct} de {result.total} correctas ({result.pct}%)</h3>
                   <p>{result.pct >= 80 ? reg.quizPraise : "Repase las lecciones donde falló y vuelva a intentarlo."}</p>
+                  <small>Mejor resultado guardado en este dispositivo: {regionProgress.bestQuiz ?? result.pct}%</small>
                   <div className="atlas-actions">
                     <button type="button" onClick={() => { setAnswers([]); setStep(0); }}>Repetir el quiz</button>
                     <button type="button" className="ghost" onClick={() => setTab("lecciones")}>Ir a las lecciones</button>
