@@ -8,14 +8,19 @@ import {
   FAMILIES, FAMILY_BY_ID, MATERIALS, MATERIALS_GUIDE, REGIONS, bestPrice, buildCatalog, familyCounts, filterRows,
   type FamilyId, type Material, type Region,
 } from "../lib/osteo-catalog";
-import type { SceneController, SceneFactory } from "./osteo-engine";
+import { OSTEO_LABS, labsForRegion, type OsteoLabCase } from "../lib/osteo-labs";
+import { VOLIA_PORTFOLIO_LINES } from "../lib/volia-portfolio-guide";
+import OsteoDiagram from "./OsteoDiagrams";
+import type { RenderMode, SceneController, SceneFactory } from "./osteo-engine";
 
-type Tab = "explorar" | "fracturas" | "implantes" | "catalogo" | "lecciones" | "quiz";
+type Tab = "simulador" | "explorar" | "fracturas" | "implantes" | "portafolio" | "catalogo" | "lecciones" | "quiz";
 
 const TABS: { id: Tab; label: string }[] = [
+  { id: "simulador", label: "Simulador" },
   { id: "explorar", label: "Explorar" },
   { id: "fracturas", label: "Fracturas" },
   { id: "implantes", label: "Implantes" },
+  { id: "portafolio", label: "Volia" },
   { id: "catalogo", label: "Catálogo" },
   { id: "lecciones", label: "Lecciones" },
   { id: "quiz", label: "Quiz" },
@@ -26,21 +31,33 @@ const SCENES: Record<SceneId, () => Promise<{ createScene: SceneFactory }>> = {
   radius: () => import("./osteo-scene"),
   tibia: () => import("./osteo-scene-tibia"),
   femur: () => import("./osteo-scene-femur"),
+  humerus: () => import("./osteo-scene-humerus"),
+  clavicle: () => import("./osteo-scene-clavicle"),
 };
 const PAGE = 40;
 const PROGRESS_KEY = "volia-osteo-learning-progress-v1";
 
-type RegionProgress = { lessons: string[]; bestQuiz: number | null };
+type RegionProgress = { lessons: string[]; bestQuiz: number | null; labs?: string[] };
 type LearningProgress = Record<string, RegionProgress>;
-const emptyProgress = (): LearningProgress => ({});
+const loadLearningProgress = (): LearningProgress => {
+  if (typeof window === "undefined") return {};
+  try {
+    const raw = localStorage.getItem(PROGRESS_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as LearningProgress;
+      if (parsed && typeof parsed === "object") return parsed;
+    }
+  } catch { /* Un almacenamiento dañado no impide usar el atlas. */ }
+  return {};
+};
 
 const usd = (v?: number) => v === undefined || v === null ? "—" : new Intl.NumberFormat("es-EC", { style: "currency", currency: "USD", maximumFractionDigits: v < 10 ? 2 : 0 }).format(v);
 const qty = (v?: number) => v === undefined || v === null ? "—" : new Intl.NumberFormat("es-EC", { maximumFractionDigits: 0 }).format(v);
 
 /**
- * Atlas interno de osteosíntesis de Volia: modelo 3D interactivo por región (radio distal, tibia, fémur proximal) con fracturas,
- * implantes, lecciones y un quiz. Los precios salen de la programación 2026 del HECAM. Contenido pendiente de revisión
- * por un traumatólogo; no lleva datos de pacientes.
+ * Volia Labs · Atlas y Simulador interactivo de osteosíntesis:
+ * 5 regiones anatómicas 3D (radio distal, tibia, fémur proximal, húmero proximal y clavícula), modo Fluoroscopia (Rayos X),
+ * casos clínicos guiados paso a paso, portafolio completo de Volia, catálogo HECAM, diagramas radiográficos y quiz.
  */
 export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = "/data/hecam-2026.json" }: {
   onOpenQuote?: () => void;
@@ -52,14 +69,25 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const holder = useRef<HTMLDivElement>(null);
   const scene = useRef<SceneController | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [tab, setTab] = useState<Tab>("explorar");
+  const [tab, setTab] = useState<Tab>("simulador");
   const [regionId, setRegionId] = useState("radius");
   const reg = atlasRegion(regionId);
   const [view, setView] = useState(reg.firstView);
   const [zone, setZone] = useState<string | null>(null);
   const [fracture, setFracture] = useState("none");
-  const [reduced, setReduced] = useState(true);
+  const [reductionPct, setReductionPct] = useState(100);
   const [shown, setShown] = useState<Set<string>>(new Set());
+  const [renderMode, setRenderMode] = useState<RenderMode>("anatomico");
+  const [boneTranslucent, setBoneTranslucent] = useState(false);
+
+  // Estado del Simulador / Labs guiados.
+  const [activeLabId, setActiveLabId] = useState<string | null>(null);
+  const [labStep, setLabStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [labStep1Answer, setLabStep1Answer] = useState<number | null>(null);
+  const [labStep3Choice, setLabStep3Choice] = useState<string | null>(null);
+  const [labStep4Answer, setLabStep4Answer] = useState<number | null>(null);
+  const pendingSceneSync = useRef<{ fractureId: string; view: string; reductionPct: number; implants: Set<string> } | null>(null);
+
   const [hecam, setHecam] = useState<HecamItem[] | null>(null);
   const [hecamError, setHecamError] = useState("");
   const [family, setFamily] = useState<FamilyId | "">("");
@@ -72,43 +100,44 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const [lesson, setLesson] = useState<string | null>(null);
   const [answers, setAnswers] = useState<(number | undefined)[]>([]);
   const [step, setStep] = useState(0);
-  const [learningProgress, setLearningProgress] = useState<LearningProgress>(emptyProgress);
-  const [progressReady, setProgressReady] = useState(false);
+  const [learningProgress, setLearningProgress] = useState<LearningProgress>(loadLearningProgress);
 
-  // El avance educativo se guarda solo en este dispositivo; no incluye datos personales.
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(PROGRESS_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as LearningProgress;
-        if (parsed && typeof parsed === "object") setLearningProgress(parsed);
-      }
-    } catch { /* Un almacenamiento dañado no impide usar el atlas. */ }
-    setProgressReady(true);
-  }, []);
-
-  const regionProgress = learningProgress[regionId] ?? { lessons: [], bestQuiz: null };
+  const regionProgress = learningProgress[regionId] ?? { lessons: [], bestQuiz: null, labs: [] };
   const completedLessons = new Set(regionProgress.lessons);
+  const completedLabs = new Set(regionProgress.labs ?? []);
   const lessonPercent = reg.lessons.length ? Math.round(completedLessons.size / reg.lessons.length * 100) : 0;
-  const saveRegionProgress = (next: RegionProgress) => {
-    const all = { ...learningProgress, [regionId]: next };
-    setLearningProgress(all);
-    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch { /* El atlas sigue disponible si no hay espacio. */ }
+  const totalCompletedLabs = useMemo(
+    () => Object.values(learningProgress).reduce((acc, p) => acc + (p.labs?.length ?? 0), 0),
+    [learningProgress],
+  );
+  const saveRegionProgress = (targetRegionId: string, next: RegionProgress) => {
+    setLearningProgress((prev) => {
+      const all = { ...prev, [targetRegionId]: next };
+      try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch { /* El atlas sigue disponible si no hay espacio. */ }
+      return all;
+    });
   };
   const toggleLessonComplete = (id: string) => {
     const lessons = new Set(regionProgress.lessons);
     if (lessons.has(id)) lessons.delete(id); else lessons.add(id);
-    saveRegionProgress({ ...regionProgress, lessons: [...lessons] });
+    saveRegionProgress(regionId, { ...regionProgress, lessons: [...lessons] });
+  };
+  const markLabComplete = (lab: OsteoLabCase) => {
+    const prev = learningProgress[lab.regionId] ?? { lessons: [], bestQuiz: null, labs: [] };
+    const labs = new Set(prev.labs ?? []);
+    if (labs.has(lab.id)) return;
+    labs.add(lab.id);
+    saveRegionProgress(lab.regionId, { ...prev, labs: [...labs] });
+  };
+  const recordQuizScore = (pct: number) => {
+    const current = learningProgress[regionId] ?? { lessons: [], bestQuiz: null, labs: [] };
+    if (current.bestQuiz !== null && current.bestQuiz >= pct) return;
+    saveRegionProgress(regionId, { ...current, bestQuiz: pct });
   };
 
-  useEffect(() => {
-    if (!progressReady || !finished) return;
-    const current = learningProgress[regionId] ?? { lessons: [], bestQuiz: null };
-    if (current.bestQuiz !== null && current.bestQuiz >= result.pct) return;
-    const all = { ...learningProgress, [regionId]: { ...current, bestQuiz: result.pct } };
-    setLearningProgress(all);
-    try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(all)); } catch { /* El resultado sigue visible aunque no se pueda guardar. */ }
-  }, [finished, learningProgress, progressReady, regionId, result.pct]);
+  const quiz = reg.quiz;
+  const result = gradeRegionQuiz(reg, answers);
+  const finished = step >= quiz.length;
 
   // La escena se crea al elegir la región; `three` se descarga solo al abrir este módulo.
   const sceneId = reg.sceneId;
@@ -127,17 +156,30 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
           onSelect: (z) => { setZone(z); if (z) setTab("explorar"); },
         });
         scene.current = controller;
+        controller.setRenderMode(renderMode);
+        controller.setBoneTranslucent(boneTranslucent);
+        const pending = pendingSceneSync.current;
+        if (pending) {
+          controller.setFracture(pending.fractureId);
+          controller.setReduction(1 - pending.reductionPct / 100);
+          controller.setImplants(pending.implants);
+          controller.setView(pending.view);
+          pendingSceneSync.current = null;
+        }
         setStatus("ready");
       } catch {
         if (alive) setStatus("error");
       }
     })();
     return () => { alive = false; controller?.dispose(); scene.current = null; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- renderMode y boneTranslucent se sincronizan en su propio efecto
   }, [sceneId]);
 
   useEffect(() => { scene.current?.setSelected(zone); }, [zone, status]);
+  useEffect(() => { scene.current?.setRenderMode(renderMode); }, [renderMode, status]);
+  useEffect(() => { scene.current?.setBoneTranslucent(boneTranslucent); }, [boneTranslucent, status]);
 
-  // Los precios se cargan solo cuando se abre la pestaña de implantes.
+  // Los precios se cargan solo cuando se abre implantes o catálogo.
   useEffect(() => {
     if ((tab !== "implantes" && tab !== "catalogo") || hecam) return;
     let alive = true;
@@ -160,37 +202,52 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const selectedFamily = family ? FAMILY_BY_ID[family] : null;
   const resetCatalogPage = () => setLimit(PAGE);
 
-  const changeRegion = (id: string) => {
+  const changeRegion = (id: string, opts?: { keepTab?: boolean; sync?: { fractureId: string; view: string; reductionPct: number; implants: Set<string> } }) => {
     if (id === regionId) return;
     const next = atlasRegion(id);
+    pendingSceneSync.current = opts?.sync ?? null;
     setStatus("loading");
     setRegionId(id);
-    setView(next.firstView);
+    setView(opts?.sync?.view ?? next.firstView);
     setZone(null);
-    setFracture("none");
-    setReduced(true);
-    setShown(new Set());
+    setFracture(opts?.sync?.fractureId ?? "none");
+    setReductionPct(opts?.sync?.reductionPct ?? 100);
+    setShown(opts?.sync?.implants ?? new Set());
     setLesson(null);
     setAnswers([]);
     setStep(0);
+    if (!opts?.keepTab) setActiveLabId(null);
   };
 
   const pickFracture = (id: string) => {
+    const nextPct = id === "none" ? 100 : 0;
     setFracture(id);
-    setReduced(id === "none");
+    setReductionPct(nextPct);
     scene.current?.setFracture(id);
+    scene.current?.setReduction(1 - nextPct / 100);
   };
-  const toggleReduction = (value: boolean) => {
-    setReduced(value);
-    scene.current?.setReduced(value);
+
+  const updateReductionPct = (pct: number) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+    setReductionPct(clamped);
+    scene.current?.setReduction(1 - clamped / 100);
   };
+
   const toggleImplant = (id: string) => {
     const next = new Set(shown);
     if (next.has(id)) next.delete(id); else next.add(id);
     setShown(next);
     scene.current?.setImplants(next);
-    if (next.has(id) && !reduced) toggleReduction(true);
+    if (next.has(id) && reductionPct < 100) updateReductionPct(100);
   };
+
+  const mountImplantOnly = (id: string) => {
+    const next = new Set([id]);
+    setShown(next);
+    scene.current?.setImplants(next);
+    if (reductionPct < 100) updateReductionPct(100);
+  };
+
   const goView = (v: string) => { setView(v); scene.current?.setView(v); };
   const selectPart = (z: string) => {
     setZone(z);
@@ -198,43 +255,137 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
     if (v) goView(v);
   };
 
+  const startLab = (lab: OsteoLabCase) => {
+    setActiveLabId(lab.id);
+    setLabStep(1);
+    setLabStep1Answer(null);
+    setLabStep3Choice(null);
+    setLabStep4Answer(null);
+    setTab("simulador");
+    if (lab.regionId !== regionId) {
+      changeRegion(lab.regionId, {
+        keepTab: true,
+        sync: { fractureId: lab.fractureId, view: lab.preferredView, reductionPct: 0, implants: new Set() },
+      });
+    } else {
+      setZone(null);
+      setShown(new Set());
+      scene.current?.setImplants(new Set());
+      setFracture(lab.fractureId);
+      setReductionPct(0);
+      scene.current?.setFracture(lab.fractureId);
+      scene.current?.setReduction(1);
+      goView(lab.preferredView);
+    }
+  };
+
+  const openRegionFromPortfolio = (targetRegionId?: string, targetFamily?: FamilyId) => {
+    if (targetFamily) {
+      setFamily(targetFamily);
+      resetCatalogPage();
+      setTab("catalogo");
+      return;
+    }
+    if (targetRegionId) {
+      changeRegion(targetRegionId);
+      setTab("explorar");
+    }
+  };
+
   const info = zone ? reg.zones[zone] ?? null : null;
   const pattern = reg.patterns[fracture] ?? reg.patterns.none;
-  const quiz = reg.quiz;
-  const result = gradeRegionQuiz(reg, answers);
-  const finished = step >= quiz.length;
+  const activeLab = activeLabId ? OSTEO_LABS.find((l) => l.id === activeLabId) ?? null : null;
+  const regionLabs = labsForRegion(regionId);
+  const reduced = reductionPct >= 95;
 
   return (
     <div className="atlas">
-      <div className="atlas-intro">
-        <div>
-          <strong>Atlas de osteosíntesis</strong>
-          <span>{reg.intro}</span>
+      <div className="atlas-hero">
+        <div className="atlas-hero-copy">
+          <span className="atlas-badge">Volia Labs · Simulador y portafolio educativo</span>
+          <strong>Laboratorio de osteosíntesis y portafolio Volia</strong>
+          <p>{reg.intro}</p>
+          <div className="atlas-learning-progress" aria-live="polite">
+            <span>Labs completados: <b>{totalCompletedLabs}/{OSTEO_LABS.length}</b></span>
+            <span>Lecciones ({reg.label}): <b>{completedLessons.size}/{reg.lessons.length}</b> ({lessonPercent}%)</span>
+            <span>Mejor quiz: <b>{regionProgress.bestQuiz === null ? "Sin completar" : `${regionProgress.bestQuiz}%`}</b></span>
+          </div>
         </div>
-        <div className="atlas-regions" role="group" aria-label="Región del atlas">
+        <div className="atlas-hero-media">
+          {/* eslint-disable-next-line @next/next/no-img-element -- compatible con Next.js y build estático Vite */}
+          <img src="/atlas/hero-osteosintesis.png" alt="Ilustración de osteosíntesis anatómica con placas y clavos quirúrgicos" />
+        </div>
+      </div>
+
+      <div className="atlas-intro">
+        <div className="atlas-regions" role="group" aria-label="Región anatómica del simulador">
           {ATLAS_REGIONS.map((r) => (
-            <button key={r.id} type="button" className={r.id === regionId ? "active" : ""} aria-pressed={r.id === regionId} onClick={() => changeRegion(r.id)}>{r.label}</button>
+            <button key={r.id} type="button" className={r.id === regionId ? "active" : ""} aria-pressed={r.id === regionId} onClick={() => changeRegion(r.id)}>
+              {r.label}
+            </button>
           ))}
         </div>
-        <small>{publicMode ? "Material de formación de Volia." : "Material interno de formación."} Contenido pendiente de revisión por un traumatólogo; no reemplaza el criterio del cirujano.</small>
-        <div className="atlas-learning-progress" aria-live="polite">
-          <span>Lecciones: <b>{completedLessons.size}/{reg.lessons.length}</b> ({lessonPercent}%)</span>
-          <span>Mejor quiz: <b>{regionProgress.bestQuiz === null ? "Aún sin completar" : `${regionProgress.bestQuiz}%`}</b></span>
-        </div>
+        <small>{publicMode ? "Material de formación de Volia S.A.S." : "Material interno de formación."} Pendiente de revisión por un traumatólogo; no reemplaza el criterio clínico.</small>
       </div>
 
       <div className="atlas-stage">
         <div className="atlas-viewer">
           <div className="atlas-canvas" ref={holder} aria-label={reg.modelLabel} role="img" />
           {status === "loading" && <div className="atlas-overlay">Cargando el modelo 3D…</div>}
-          {status === "error" && <div className="atlas-overlay">Este dispositivo no pudo mostrar el modelo 3D. Las lecciones y el quiz siguen disponibles.</div>}
-          <div className="atlas-views" role="group" aria-label="Vistas">
+          {status === "error" && <div className="atlas-overlay">Este dispositivo no pudo mostrar el modelo 3D. El simulador teórico, el portafolio y las lecciones siguen disponibles.</div>}
+
+          <div className="atlas-views" role="group" aria-label="Vistas y herramientas de laboratorio">
             {reg.views.map((v) => (
               <button key={v.id} type="button" className={view === v.id ? "active" : ""} onClick={() => goView(v.id)}>{v.label}</button>
             ))}
+            <span className="atlas-view-sep" aria-hidden="true" />
+            <button
+              type="button"
+              className={`atlas-tool-xray ${renderMode === "fluoroscopia" ? "active" : ""}`}
+              aria-pressed={renderMode === "fluoroscopia"}
+              onClick={() => setRenderMode((m) => m === "anatomico" ? "fluoroscopia" : "anatomico")}
+              title="Alternar vista de Rayos X / arco en C para ver tornillos y clavos internos"
+            >
+              {renderMode === "fluoroscopia" ? "Rayos X: ON" : "Rayos X"}
+            </button>
+            <button
+              type="button"
+              className={boneTranslucent ? "active" : ""}
+              aria-pressed={boneTranslucent}
+              onClick={() => setBoneTranslucent((v) => !v)}
+              title="Hacer el hueso semitransparente"
+            >
+              Hueso translúcido
+            </button>
+            <button type="button" onClick={() => scene.current?.resetView()} title="Centrar cámara en la vista actual">
+              Centrar
+            </button>
           </div>
-          {status === "ready" && !zone && <div className="atlas-hint">Arrastre para girar, pellizque para acercar, toque para elegir una parte</div>}
-          {info && <div className="atlas-hint on">{info.name}</div>}
+
+          {fracture !== "none" && status === "ready" && (
+            <div className="atlas-reduction-bar">
+              <label htmlFor="atlas-reduction-slider">
+                <span>Reducción anatómica</span>
+                <b>{reductionPct}%</b>
+              </label>
+              <input
+                id="atlas-reduction-slider"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={reductionPct}
+                onChange={(e) => updateReductionPct(Number(e.target.value))}
+              />
+            </div>
+          )}
+
+          {status === "ready" && !zone && (
+            <div className={`atlas-hint ${fracture !== "none" ? "above-bar" : ""}`}>
+              Arrastre para girar · pellizque para acercar · toque una zona para estudiarla
+            </div>
+          )}
+          {info && <div className={`atlas-hint on ${fracture !== "none" ? "above-bar" : ""}`}>{info.name}</div>}
         </div>
 
         <aside className="atlas-panel">
@@ -243,6 +394,210 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>{t.label}</button>
             ))}
           </div>
+
+          {tab === "simulador" && (
+            <div className="atlas-body">
+              {!activeLab ? (
+                <>
+                  <article className="atlas-card">
+                    <h3>Casos guiados · {reg.label}</h3>
+                    <p>Practique paso a paso en el visor 3D: clasifique la fractura AO/OTA, ejecute la reducción continua, seleccione el implante correcto y verifique las zonas de riesgo con Rayos X.</p>
+                  </article>
+                  {regionLabs.map((lab) => {
+                    const done = completedLabs.has(lab.id);
+                    return (
+                      <article className="atlas-card atlas-lab-card" key={lab.id}>
+                        <div className="atlas-card-head">
+                          <div>
+                            <span className={`atlas-diff ${lab.difficulty.toLowerCase()}`}>{lab.difficulty}</span>
+                            {done && <span className="atlas-lesson-done">Lab completado</span>}
+                          </div>
+                          <button type="button" className="active" onClick={() => startLab(lab)}>
+                            {done ? "Repetir caso" : "Iniciar caso 3D"}
+                          </button>
+                        </div>
+                        <h3>{lab.title}</h3>
+                        <p>{lab.patientBrief}</p>
+                        <small>{lab.voliaLink.systemNote}</small>
+                      </article>
+                    );
+                  })}
+                  <details className="atlas-card">
+                    <summary>Ver todos los casos del simulador ({OSTEO_LABS.length} en 5 regiones)</summary>
+                    <ul className="atlas-lab-all">
+                      {OSTEO_LABS.map((lab) => {
+                        const r = atlasRegion(lab.regionId);
+                        const done = (learningProgress[lab.regionId]?.labs ?? []).includes(lab.id);
+                        return (
+                          <li key={lab.id}>
+                            <div>
+                              <b>{r.label}</b> · {lab.title}
+                              {done && <small> (Completado)</small>}
+                            </div>
+                            <button type="button" onClick={() => startLab(lab)}>Abrir</button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
+                </>
+              ) : (
+                <article className="atlas-card atlas-lab-runner">
+                  <div className="atlas-card-head">
+                    <span className={`atlas-diff ${activeLab.difficulty.toLowerCase()}`}>Paso {Math.min(labStep, 4)} de 4 · {activeLab.difficulty}</span>
+                    <button type="button" className="ghost" onClick={() => setActiveLabId(null)}>Volver a casos</button>
+                  </div>
+                  <h3>{activeLab.title}</h3>
+                  <p>{activeLab.patientBrief}</p>
+
+                  {labStep === 1 && (
+                    <div className="atlas-lab-step">
+                      <h4>1. Diagnóstico y patrón AO/OTA</h4>
+                      <p>{activeLab.step1Diagnosis.prompt}</p>
+                      <div className="atlas-options">
+                        {activeLab.step1Diagnosis.options.map((opt, idx) => {
+                          const answered = labStep1Answer !== null;
+                          const cls = !answered ? "" : idx === activeLab.step1Diagnosis.answer ? "right" : idx === labStep1Answer ? "wrong" : "";
+                          return (
+                            <button key={opt} type="button" className={cls} disabled={answered} onClick={() => setLabStep1Answer(idx)}>{opt}</button>
+                          );
+                        })}
+                      </div>
+                      {labStep1Answer !== null && (
+                        <>
+                          <p className="atlas-why">{activeLab.step1Diagnosis.feedback}</p>
+                          <div className="atlas-actions">
+                            <button type="button" className="active" onClick={() => setLabStep(2)}>Continuar a reducción 3D</button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {labStep === 2 && (
+                    <div className="atlas-lab-step">
+                      <h4>2. Reducción anatómica en vivo</h4>
+                      <p>{activeLab.step2ReductionTarget.targetText}</p>
+                      <div className="atlas-lab-meter">
+                        <div className="atlas-lab-meter-head">
+                          <span>{activeLab.step2ReductionTarget.metricName}</span>
+                          <b>{reductionPct}%</b>
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={reductionPct}
+                          aria-label="Control de reducción del caso"
+                          onChange={(e) => updateReductionPct(Number(e.target.value))}
+                        />
+                        <p className={reductionPct >= activeLab.step2ReductionTarget.minPct ? "atlas-why" : "atlas-watch"}>
+                          {reductionPct >= activeLab.step2ReductionTarget.minPct
+                            ? activeLab.step2ReductionTarget.reducedReadout
+                            : activeLab.step2ReductionTarget.displacedReadout}
+                        </p>
+                      </div>
+                      <div className="atlas-actions">
+                        <button type="button" onClick={() => updateReductionPct(100)}>Completar reducción (100 %)</button>
+                        <button
+                          type="button"
+                          className="active"
+                          disabled={reductionPct < activeLab.step2ReductionTarget.minPct}
+                          onClick={() => { updateReductionPct(100); setLabStep(3); }}
+                        >
+                          Elegir implante
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {labStep === 3 && (
+                    <div className="atlas-lab-step">
+                      <h4>3. Selección y montaje del implante</h4>
+                      <p>{activeLab.step3ImplantChoice.prompt}</p>
+                      <div className="atlas-options">
+                        {activeLab.step3ImplantChoice.options.map((opt) => {
+                          const chosen = labStep3Choice === opt.implantId;
+                          const isRight = opt.implantId === activeLab.step3ImplantChoice.correctImplantId;
+                          const cls = labStep3Choice === null ? "" : isRight ? "right" : chosen ? "wrong" : "";
+                          return (
+                            <button
+                              key={opt.implantId}
+                              type="button"
+                              className={cls}
+                              onClick={() => {
+                                setLabStep3Choice(opt.implantId);
+                                mountImplantOnly(opt.implantId);
+                              }}
+                            >
+                              <b>{opt.label}</b>
+                            </button>
+                          );
+                        })}
+                      </div>
+                      {labStep3Choice && (
+                        <>
+                          <p className="atlas-why">
+                            {activeLab.step3ImplantChoice.options.find((o) => o.implantId === labStep3Choice)?.rationale}
+                          </p>
+                          <div className="atlas-actions">
+                            <button type="button" onClick={() => setRenderMode((m) => m === "anatomico" ? "fluoroscopia" : "anatomico")}>
+                              {renderMode === "fluoroscopia" ? "Volver a vista anatómica" : "Comprobar en Rayos X"}
+                            </button>
+                            {labStep3Choice === activeLab.step3ImplantChoice.correctImplantId && (
+                              <button type="button" className="active" onClick={() => setLabStep(4)}>Verificación final</button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {labStep === 4 && (
+                    <div className="atlas-lab-step">
+                      <h4>4. Control de seguridad y soporte Volia</h4>
+                      <p>{activeLab.step4SafetyCheck.prompt}</p>
+                      <div className="atlas-options">
+                        {activeLab.step4SafetyCheck.options.map((opt, idx) => {
+                          const answered = labStep4Answer !== null;
+                          const cls = !answered ? "" : idx === activeLab.step4SafetyCheck.answer ? "right" : idx === labStep4Answer ? "wrong" : "";
+                          return (
+                            <button key={opt} type="button" className={cls} disabled={answered} onClick={() => setLabStep4Answer(idx)}>{opt}</button>
+                          );
+                        })}
+                      </div>
+                      {labStep4Answer !== null && (
+                        <>
+                          <p className="atlas-why">{activeLab.step4SafetyCheck.feedback}</p>
+                          <div className="atlas-actions">
+                            <button type="button" className="active" onClick={() => { markLabComplete(activeLab); setLabStep(5); }}>
+                              Finalizar caso
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {labStep === 5 && (
+                    <div className="atlas-lab-step">
+                      <span className="atlas-lesson-done">Caso completado</span>
+                      <h4>Resumen quirúrgico y comercial Volia</h4>
+                      <p>{activeLab.voliaLink.systemNote}</p>
+                      <p><small>Código de referencia HECAM: <b>{activeLab.voliaLink.hecamCode}</b></small></p>
+                      <div className="atlas-actions">
+                        <button type="button" className="active" onClick={() => openRegionFromPortfolio(undefined, activeLab.voliaLink.family)}>
+                          Ver familia en el catálogo
+                        </button>
+                        <button type="button" onClick={() => setActiveLabId(null)}>Otro caso</button>
+                      </div>
+                    </div>
+                  )}
+                </article>
+              )}
+            </div>
+          )}
 
           {tab === "explorar" && (
             <div className="atlas-body">
@@ -260,7 +615,7 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
               ) : (
                 <article className="atlas-card">
                   <h3>Elija una parte</h3>
-                  <p>Toque el hueso en el modelo, o elija una zona de la lista. Los implantes se explican en su pestaña.</p>
+                  <p>Toque el hueso en el modelo o elija una zona de la lista. Use el botón <b>Rayos X</b> arriba del visor para ver la cortical y los implantes por dentro.</p>
                 </article>
               )}
               <div className="atlas-parts" role="group" aria-label="Partes del hueso">
@@ -268,11 +623,12 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                   <button key={z} type="button" className={zone === z ? "active" : ""} onClick={() => selectPart(z)}>{reg.zones[z].name.replace(/ \(.*\)$/, "")}</button>
                 ))}
               </div>
+              <OsteoDiagram regionId={regionId} />
               <table className="atlas-table">
                 <caption>{reg.measuresCaption}</caption>
                 <tbody>
                   {reg.measures.map((m) => (
-                    <tr key={m.name}><th scope="row">{m.name}</th><td>{m.normal}</td></tr>
+                    <tr key={m.name}><th scope="row">{m.name}<small>{m.note}</small></th><td>{m.normal}</td></tr>
                   ))}
                 </tbody>
               </table>
@@ -296,8 +652,23 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                 {fracture !== "none" && (
                   <>
                     <div className="atlas-switch" role="group" aria-label="Estado de la fractura">
-                      <button type="button" className={!reduced ? "active" : ""} onClick={() => toggleReduction(false)}>Desplazada</button>
-                      <button type="button" className={reduced ? "active" : ""} onClick={() => toggleReduction(true)}>Reducida</button>
+                      <button type="button" className={!reduced ? "active" : ""} onClick={() => updateReductionPct(0)}>Desplazada</button>
+                      <button type="button" className={reduced ? "active" : ""} onClick={() => updateReductionPct(100)}>Reducida</button>
+                    </div>
+                    <div className="atlas-lab-meter">
+                      <div className="atlas-lab-meter-head">
+                        <span>Reducción continua</span>
+                        <b>{reductionPct}%</b>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={reductionPct}
+                        aria-label="Porcentaje de reducción"
+                        onChange={(e) => updateReductionPct(Number(e.target.value))}
+                      />
                     </div>
                     <h4>Qué mirar en la radiografía</h4>
                     <ul>{pattern.lookFor.map((p) => <li key={p}>{p}</li>)}</ul>
@@ -365,9 +736,53 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                 );
               })}
               <p className="atlas-note">{publicMode
-                ? "Los códigos y nombres son los de la programación 2026 del hospital (HECAM). Para precios y disponibilidad consulte con Volia."
+                ? "Los códigos y nombres son los de la programación 2026 del hospital (HECAM). Para disponibilidad y fichas consulte con Volia."
                 : "Los precios son los públicos del hospital, no el precio de venta de Volia. Para cotizar un caso real use el cotizador."}</p>
               {onOpenQuote && <div className="atlas-actions"><button type="button" onClick={onOpenQuote}>Ir al cotizador</button></div>}
+            </div>
+          )}
+
+          {tab === "portafolio" && (
+            <div className="atlas-body">
+              <article className="atlas-card">
+                <h3>Todo lo que hace Volia S.A.S.</h3>
+                <p>Líneas de traumatología, ortopedia, artroplastia de cadera y soporte técnico-regulatorio conectadas con el simulador 3D y las referencias del HECAM.</p>
+              </article>
+              {VOLIA_PORTFOLIO_LINES.map((line) => (
+                <article className="atlas-card atlas-portfolio-card" key={line.id}>
+                  <div className="atlas-portfolio-media">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- compatible con Next.js y build estático Vite */}
+                    <img src={line.image} alt={line.title} loading="lazy" />
+                  </div>
+                  <div className="atlas-portfolio-info">
+                    <small>{line.systemsCountLabel}</small>
+                    <h3>{line.title}</h3>
+                    <p className="atlas-classic">{line.subtitle}</p>
+                    <p>{line.description}</p>
+                    <ul>{line.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
+                    <details>
+                      <summary>Sistemas incluidos en esta línea ({line.systemsSample.length})</summary>
+                      <ul>{line.systemsSample.map((s) => <li key={s}>{s}</li>)}</ul>
+                    </details>
+                    <details>
+                      <summary>Checklist antes de cotizar o entrar a quirófano</summary>
+                      <ul>{line.surgeonChecklist.map((c) => <li key={c}>{c}</li>)}</ul>
+                    </details>
+                    <div className="atlas-actions">
+                      {line.regionLink && (
+                        <button type="button" className="active" onClick={() => openRegionFromPortfolio(line.regionLink)}>
+                          Practicar en 3D ({atlasRegion(line.regionLink).label})
+                        </button>
+                      )}
+                      {line.catalogFamily && (
+                        <button type="button" onClick={() => openRegionFromPortfolio(undefined, line.catalogFamily)}>
+                          Ver ítems HECAM
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
             </div>
           )}
 
@@ -513,7 +928,11 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                   {answers[step] !== undefined && (
                     <>
                       <p className="atlas-why"><b>{answers[step] === quiz[step].answer ? "Correcto." : "No exactamente."}</b> {quiz[step].why}</p>
-                      <div className="atlas-actions"><button type="button" onClick={() => setStep(step + 1)}>{step + 1 < quiz.length ? "Siguiente" : "Ver resultado"}</button></div>
+                      <div className="atlas-actions"><button type="button" onClick={() => {
+                        const nextStep = step + 1;
+                        if (nextStep >= quiz.length) recordQuizScore(gradeRegionQuiz(reg, answers).pct);
+                        setStep(nextStep);
+                      }}>{step + 1 < quiz.length ? "Siguiente" : "Ver resultado"}</button></div>
                     </>
                   )}
                 </article>

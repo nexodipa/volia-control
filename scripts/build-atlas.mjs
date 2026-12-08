@@ -3,7 +3,7 @@
 //  2. una copia del catálogo HECAM SIN precios, cantidades, presupuestos ni contratistas;
 //  3. los íconos y la fuente que ya usa Volia Control.
 // Uso: node scripts/build-atlas.mjs
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -27,13 +27,21 @@ writeFileSync(join(outData, "hecam-catalogo.json"), JSON.stringify({ fuente: hec
 const sensible = /"(pur|prt|pua|q|cm|g)":/;
 if (sensible.test(readFileSync(join(outData, "hecam-catalogo.json"), "utf8"))) fail("El catálogo público conserva campos con precios o contratistas.");
 
-// 3. Íconos y fuente.
+// 3. Íconos, fuente e ilustraciones del simulador.
 mkdirSync(join(app, "public", "fonts"), { recursive: true });
 for (const f of ["app-icon-192.png", "app-icon-512.png", "app-icon-maskable-512.png", "app-icon.svg", "apple-touch-icon.png", "favicon.svg"]) {
   copyFileSync(join(root, "public", f), join(app, "public", f));
 }
 const font = "figtree-latin-wght-normal.woff2";
 if (existsSync(join(root, "public", "fonts", font))) copyFileSync(join(root, "public", "fonts", font), join(app, "public", "fonts", font));
+const atlasAssets = join(root, "public", "atlas");
+if (existsSync(atlasAssets)) {
+  const outAtlas = join(app, "public", "atlas");
+  mkdirSync(outAtlas, { recursive: true });
+  for (const f of readdirSync(atlasAssets)) {
+    if (/\.(png|jpg|jpeg|webp|svg)$/i.test(f)) copyFileSync(join(atlasAssets, f), join(outAtlas, f));
+  }
+}
 
 // 4. Vite.
 const isWin = process.platform === "win32";

@@ -5672,3 +5672,72 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 .atlas-item-prices div { display: flex; gap: 5px; }
 .atlas-item-prices dt { color: var(--muted); }
 .atlas-item-prices dd { margin: 0; font-weight: 600; }
+
+/* ---------- Volia Labs · Simulador, Rayos X, Diagramas y Portafolio ---------- */
+.atlas-hero {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(240px, .9fr);
+  gap: 16px; align-items: center;
+  background: linear-gradient(135deg, #102d29 0%, #173f39 100%);
+  color: #f3f7f6; border-radius: 14px; padding: 16px 18px;
+}
+.atlas-hero-copy { display: grid; gap: 8px; }
+.atlas-badge {
+  justify-self: start; border-radius: 999px;
+  background: rgba(255, 255, 255, .14); color: #d9efe9;
+  padding: 3px 10px; font-size: .72rem; font-weight: 700; letter-spacing: .02em;
+}
+.atlas-hero-copy strong { font-size: 1.22rem; line-height: 1.2; color: #fff; }
+.atlas-hero-copy p { margin: 0; font-size: .88rem; line-height: 1.45; color: #cde2dc; }
+.atlas-hero .atlas-learning-progress {
+  background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .16);
+  color: #cde2dc;
+}
+.atlas-hero .atlas-learning-progress b { color: #fff; }
+.atlas-hero-media { border-radius: 10px; overflow: hidden; border: 1px solid rgba(255, 255, 255, .15); background: #0d2420; }
+.atlas-hero-media img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+
+.atlas-view-sep { width: 1px; background: rgba(255, 255, 255, .2); margin: 2px 3px; }
+.atlas-views button.atlas-tool-xray.active { background: #0c7489; border-color: #36b5cd; color: #fff; }
+.atlas-hint.above-bar { bottom: 58px; }
+
+.atlas-reduction-bar {
+  position: absolute; left: 10px; right: 10px; bottom: 10px;
+  background: rgba(12, 18, 20, .86); backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px;
+  padding: 7px 12px; display: grid; gap: 4px; color: #e8ecee; font-size: .78rem;
+}
+.atlas-reduction-bar label { display: flex; justify-content: space-between; align-items: center; }
+.atlas-reduction-bar input[type="range"],
+.atlas-lab-meter input[type="range"] { width: 100%; accent-color: #c92a3a; cursor: pointer; }
+
+.atlas-lab-card h3 { margin: 0; }
+.atlas-diff {
+  display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: .72rem; font-weight: 700; margin-right: 6px;
+  background: #e7f3ef; color: #0d5c4e;
+}
+.atlas-diff.intermedio { background: #fff4df; color: #9b5c11; }
+.atlas-diff.avanzado { background: #fdeceb; color: #a33f38; }
+.atlas-lab-all { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 8px; }
+.atlas-lab-all li {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  border-top: 1px solid var(--line); padding-top: 8px; font-size: .82rem;
+}
+.atlas-lab-all li button { border: 1px solid #b9c9c5; background: #fff; border-radius: 8px; padding: 4px 10px; font-size: .76rem; cursor: pointer; }
+
+.atlas-lab-step { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 10px; }
+.atlas-lab-step h4 { margin: 0; font-size: .92rem; }
+.atlas-lab-meter { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.atlas-lab-meter-head { display: flex; justify-content: space-between; font-size: .8rem; }
+
+.atlas-diagram { margin: 0; display: grid; gap: 6px; }
+.atlas-diagram svg { width: 100%; height: auto; display: block; border-radius: 10px; border: 1px solid #1b2c32; }
+.atlas-diagram figcaption { font-size: .76rem; color: var(--muted); line-height: 1.4; }
+
+.atlas-portfolio-card { padding: 0; overflow: hidden; }
+.atlas-portfolio-media { background: #f3f6f5; border-bottom: 1px solid var(--line); }
+.atlas-portfolio-media img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; }
+.atlas-portfolio-info { padding: 12px 14px; display: grid; gap: 8px; }
+
+@media (max-width: 900px) {
+  .atlas-hero { grid-template-columns: 1fr; }
+}

@@ -9,16 +9,22 @@ export type Three = typeof T;
 export type Vec3 = [number, number, number];
 export type ViewDef = { pos: Vec3; target: Vec3 };
 export type ZoneRule = string | ((x: number, y: number, z: number) => string);
-export type Entry = { mesh: T.Mesh; rule: ZoneRule; base: Vec3 };
+export type Entry = { mesh: T.Mesh; rule: ZoneRule; base: Vec3; isBone?: boolean };
+export type RenderMode = "anatomico" | "fluoroscopia";
 
 export const COLORS = {
   background: 0x15191b,
+  xrayBg: 0x05090d,
   bone: [0.91, 0.87, 0.79] as Vec3,
   boneDark: [0.8, 0.74, 0.62] as Vec3,
-  steel: [0.66, 0.71, 0.76] as Vec3,
+  steel: [0.68, 0.73, 0.79] as Vec3,
+  titaniumGold: [0.78, 0.68, 0.42] as Vec3,
+  titaniumBlue: [0.42, 0.62, 0.78] as Vec3,
   wire: [0.86, 0.88, 0.9] as Vec3,
   dark: [0.42, 0.47, 0.52] as Vec3,
   selected: [0.86, 0.14, 0.2] as Vec3,
+  xrayBone: [0.72, 0.84, 0.92] as Vec3,
+  xrayImplant: [0.97, 0.99, 1.0] as Vec3,
 };
 
 export type StageOptions = {
@@ -47,10 +53,16 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const camera = new THREE.PerspectiveCamera(32, width() / height(), 0.1, 300);
   camera.position.set(...first.pos);
   scene.add(camera);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x2b3033, 1.05));
-  const key = new THREE.DirectionalLight(0xffffff, 1.5);
-  key.position.set(3, 5, 8);
+  scene.add(new THREE.HemisphereLight(0xf6f8fa, 0x262c30, 0.95));
+  const key = new THREE.DirectionalLight(0xfff5e8, 1.45);
+  key.position.set(4, 6, 9);
   camera.add(key);
+  const fill = new THREE.DirectionalLight(0xd9ecff, 0.55);
+  fill.position.set(-7, 2, 4);
+  camera.add(fill);
+  const rim = new THREE.DirectionalLight(0xffffff, 0.5);
+  rim.position.set(0, 5, -9);
+  camera.add(rim);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
@@ -65,6 +77,10 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const owned: { dispose(): void }[] = [];
   const tickers: (() => boolean)[] = [];
   let selected: string | null = null;
+  let renderMode: RenderMode = "anatomico";
+  let userTranslucent = false;
+  let implantTranslucent = false;
+  let currentView = opts.first;
   let dirty = true;
   const request = () => { dirty = true; };
 
@@ -82,22 +98,53 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     owned.push(mat);
     return mat;
   };
-  const boneMat = material(0.78, 0);
-  const steelMat = material(0.35, 0.65);
+  const boneMat = material(0.76, 0.02);
+  const steelMat = material(0.28, 0.78);
+
+  const syncMaterials = () => {
+    const xray = renderMode === "fluoroscopia";
+    renderer.setClearColor(xray ? COLORS.xrayBg : COLORS.background, 1);
+    const translucent = xray || userTranslucent || implantTranslucent;
+    boneMat.transparent = translucent;
+    boneMat.opacity = xray ? 0.34 : userTranslucent ? 0.45 : implantTranslucent ? 0.55 : 1;
+    boneMat.depthWrite = !translucent;
+    boneMat.emissive.setHex(xray ? 0x102836 : 0x000000);
+    boneMat.roughness = xray ? 0.9 : 0.76;
+    boneMat.needsUpdate = true;
+
+    steelMat.metalness = xray ? 0.1 : 0.78;
+    steelMat.roughness = xray ? 0.4 : 0.28;
+    steelMat.emissive.setHex(xray ? 0x4a6475 : 0x000000);
+    steelMat.needsUpdate = true;
+  };
 
   const paint = (e: Entry) => {
     const g = e.mesh.geometry;
     const pos = g.getAttribute("position");
+    const norm = g.getAttribute("normal");
     const col = g.getAttribute("color");
+    const xray = renderMode === "fluoroscopia";
+    const isBone = e.isBone ?? e.mesh.material === boneMat;
     for (let i = 0; i < pos.count; i++) {
       const zone = typeof e.rule === "function" ? e.rule(pos.getX(i), pos.getY(i), pos.getZ(i)) : e.rule;
-      const c = zone === selected ? COLORS.selected : e.base;
+      let c: Vec3;
+      if (zone === selected) {
+        c = COLORS.selected;
+      } else if (xray) {
+        c = isBone ? COLORS.xrayBone : COLORS.xrayImplant;
+      } else if (isBone && norm) {
+        // Variación orgánica sutil según orientación de la normal cortical.
+        const shade = Math.min(1.04, Math.max(0.91, 0.97 + norm.getY(i) * 0.05));
+        c = [e.base[0] * shade, e.base[1] * shade, e.base[2] * shade];
+      } else {
+        c = e.base;
+      }
       col.setXYZ(i, c[0], c[1], c[2]);
     }
     col.needsUpdate = true;
   };
   const addEntry = (mesh: T.Mesh, rule: ZoneRule, base: Vec3, parent: T.Object3D) => {
-    const e: Entry = { mesh, rule, base };
+    const e: Entry = { mesh, rule, base, isBone: mesh.material === boneMat };
     entries.push(e);
     paint(e);
     parent.add(mesh);
@@ -159,6 +206,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const setView = (view: string) => {
     const v = opts.views[view];
     if (!v) return;
+    currentView = view;
     tween = {
       from: camera.position.clone(), to: new THREE.Vector3(...v.pos),
       fromT: controls.target.clone(), toT: new THREE.Vector3(...v.target), k: 0,
@@ -166,6 +214,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     opts.onView?.(view);
     request();
   };
+  const resetView = () => setView(currentView);
 
   // ---------- bucle ----------
   let raf = 0;
@@ -200,10 +249,28 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
 
   return {
     scene, entries, boneMat, steelMat,
-    toGeometry, material, addEntry, removeEntry, repaintAll, request, cylinderBetween, setView,
+    toGeometry, material, addEntry, removeEntry, repaintAll, request, cylinderBetween, setView, resetView,
     /** Registra una función que se llama en cada cuadro; si devuelve true se vuelve a dibujar. */
     addTicker(fn: () => boolean) { tickers.push(fn); },
     setSelected(zone: string | null) { selected = zone; repaintAll(); },
+    setRenderMode(mode: RenderMode) {
+      if (renderMode === mode) return;
+      renderMode = mode;
+      syncMaterials();
+      repaintAll();
+    },
+    setBoneTranslucent(on: boolean) {
+      if (userTranslucent === on) return;
+      userTranslucent = on;
+      syncMaterials();
+      request();
+    },
+    setImplantTranslucent(on: boolean) {
+      if (implantTranslucent === on) return;
+      implantTranslucent = on;
+      syncMaterials();
+      request();
+    },
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
@@ -224,9 +291,13 @@ export type Stage = ReturnType<typeof createStage>;
 export type SceneController = {
   setFracture(id: string): void;
   setReduced(reduced: boolean): void;
+  setReduction(amount: number): void;
   setImplants(on: Set<string>): void;
   setSelected(zone: string | null): void;
   setView(view: string): void;
+  resetView(): void;
+  setRenderMode(mode: RenderMode): void;
+  setBoneTranslucent(on: boolean): void;
   dispose(): void;
 };
 export type SceneCallbacks = { onSelect(zone: string | null): void };

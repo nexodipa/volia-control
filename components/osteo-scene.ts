@@ -111,26 +111,21 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
   const syncImplantVisibility = () => {
     let any = false;
     for (const id of Object.keys(implants)) {
-      implants[id].visible = wanted.has(id) && t < 0.01;
+      implants[id].visible = wanted.has(id) && t < 0.05;
       any = any || implants[id].visible;
     }
     // Con implantes a la vista el hueso se vuelve semitransparente para ver agujas y tornillos por dentro.
-    if (boneMat.transparent !== any) {
-      boneMat.transparent = any;
-      boneMat.opacity = any ? 0.55 : 1;
-      boneMat.depthWrite = !any;
-      boneMat.needsUpdate = true;
-    }
+    stage.setImplantTranslucent(any);
   };
 
   // Placa volar con sus tornillos.
   {
     const mesh = new THREE.Mesh(toGeometry(plateMesh()), steelMat);
-    addEntry(mesh, "plate", COLORS.steel, implants.plate);
+    addEntry(mesh, "plate", COLORS.titaniumGold, implants.plate);
     for (const [x, y] of PLATE.distalScrews) {
       const top = plateTopZ(x, y);
-      cyl([x, y, top + 0.06], [x, y, top - PLATE.distalScrewLength], 0.1, "screw-distal", COLORS.dark, implants.plate);
-      cyl([x, y, top + 0.08], [x, y, top], 0.17, "screw-distal", COLORS.dark, implants.plate);
+      cyl([x, y, top + 0.06], [x, y, top - PLATE.distalScrewLength], 0.1, "screw-distal", COLORS.titaniumBlue, implants.plate);
+      cyl([x, y, top + 0.08], [x, y, top], 0.17, "screw-distal", COLORS.titaniumBlue, implants.plate);
     }
     for (const y of PLATE.proximalScrews) {
       const top = plateTopZ(0, y);
@@ -175,6 +170,10 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
       targetT = reduced ? 0 : 1;
       request();
     },
+    setReduction(amount) {
+      targetT = Math.max(0, Math.min(1, amount));
+      request();
+    },
     setImplants(on) {
       wanted = new Set(on);
       syncImplantVisibility();
@@ -182,6 +181,9 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     },
     setSelected: stage.setSelected,
     setView: stage.setView,
+    resetView: stage.resetView,
+    setRenderMode: stage.setRenderMode,
+    setBoneTranslucent: stage.setBoneTranslucent,
     dispose: stage.dispose,
   };
 };

@@ -82,26 +82,21 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
   const syncImplantVisibility = () => {
     let any = false;
     for (const id of Object.keys(implants)) {
-      implants[id].visible = wanted.has(id) && t < 0.01;
+      implants[id].visible = wanted.has(id) && t < 0.05;
       any = any || implants[id].visible;
     }
     // Con implantes a la vista el hueso se vuelve semitransparente para ver el clavo y los tornillos por dentro.
-    if (boneMat.transparent !== any) {
-      boneMat.transparent = any;
-      boneMat.opacity = any ? 0.5 : 1;
-      boneMat.depthWrite = !any;
-      boneMat.needsUpdate = true;
-    }
+    stage.setImplantTranslucent(any);
   };
 
   // Clavo cefalomedular, tornillo cefálico y bloqueo distal.
   {
     const [a, b, c] = NAIL.path;
-    cyl(a, b, NAIL.radius, "nail", COLORS.steel, implants.nail);
-    cyl(b, c, NAIL.radius, "nail", COLORS.steel, implants.nail);
+    cyl(a, b, NAIL.radius, "nail", COLORS.titaniumBlue, implants.nail);
+    cyl(b, c, NAIL.radius, "nail", COLORS.titaniumBlue, implants.nail);
     const ls = NAIL.lagScrew;
-    cyl(neckPoint(ls.tStart), neckPoint(ls.tEnd), ls.radius, "lag-screw", COLORS.dark, implants.nail);
-    cyl(neckPoint(ls.tStart), neckPoint(ls.tStart + 0.3), ls.headRadius, "lag-screw", COLORS.dark, implants.nail);
+    cyl(neckPoint(ls.tStart), neckPoint(ls.tEnd), ls.radius, "lag-screw", COLORS.titaniumGold, implants.nail);
+    cyl(neckPoint(ls.tStart), neckPoint(ls.tStart + 0.3), ls.headRadius, "lag-screw", COLORS.titaniumGold, implants.nail);
     const y = NAIL.distalLock.y;
     const m = medialCortexX(y) + 0.2, l = lateralCortexX(y) - 0.18;
     cyl([m, y, 0], [l, y, 0], NAIL.distalLock.radius, "lock-dist", COLORS.dark, implants.nail);
@@ -110,7 +105,7 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
 
   // Placa lateral bloqueada con tres tornillos hacia la cabeza y cuatro en la diáfisis.
   {
-    addEntry(new THREE.Mesh(toGeometry(plateMesh()), steelMat), "plate", COLORS.steel, implants.plate);
+    addEntry(new THREE.Mesh(toGeometry(plateMesh()), steelMat), "plate", COLORS.titaniumGold, implants.plate);
     for (const y of PLATE.headScrews) {
       const e = headScrewEnds(y);
       cyl(e.from, e.to, PLATE.headScrewRadius, "plate-head-screw", COLORS.dark, implants.plate);
@@ -148,6 +143,10 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
       targetT = reduced ? 0 : 1;
       request();
     },
+    setReduction(amount) {
+      targetT = Math.max(0, Math.min(1, amount));
+      request();
+    },
     setImplants(on) {
       wanted = new Set(on);
       syncImplantVisibility();
@@ -155,6 +154,9 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     },
     setSelected: stage.setSelected,
     setView: stage.setView,
+    resetView: stage.resetView,
+    setRenderMode: stage.setRenderMode,
+    setBoneTranslucent: stage.setBoneTranslucent,
     dispose: stage.dispose,
   };
 };

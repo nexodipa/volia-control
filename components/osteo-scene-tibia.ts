@@ -84,23 +84,18 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
   const syncImplantVisibility = () => {
     let any = false;
     for (const id of Object.keys(implants)) {
-      implants[id].visible = wanted.has(id) && t < 0.01;
+      implants[id].visible = wanted.has(id) && t < 0.05;
       any = any || implants[id].visible;
     }
     // Con implantes a la vista el hueso se vuelve semitransparente para ver el clavo y los tornillos por dentro.
-    if (boneMat.transparent !== any) {
-      boneMat.transparent = any;
-      boneMat.opacity = any ? 0.5 : 1;
-      boneMat.depthWrite = !any;
-      boneMat.needsUpdate = true;
-    }
+    stage.setImplantTranslucent(any);
   };
 
   // Clavo endomedular y sus tornillos de bloqueo.
   {
     const [a, b, c] = NAIL.path;
-    cyl(a, b, NAIL.radius, "nail", COLORS.steel, implants.nail);
-    cyl(b, c, NAIL.radius, "nail", COLORS.steel, implants.nail);
+    cyl(a, b, NAIL.radius, "nail", COLORS.titaniumBlue, implants.nail);
+    cyl(b, c, NAIL.radius, "nail", COLORS.titaniumBlue, implants.nail);
     const lock = (y: number, axis: "x" | "z", zone: string) => {
       const zc = nailZ(y);
       if (axis === "x") {
@@ -160,6 +155,10 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
       targetT = reduced ? 0 : 1;
       request();
     },
+    setReduction(amount) {
+      targetT = Math.max(0, Math.min(1, amount));
+      request();
+    },
     setImplants(on) {
       wanted = new Set(on);
       syncImplantVisibility();
@@ -167,6 +166,9 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     },
     setSelected: stage.setSelected,
     setView: stage.setView,
+    resetView: stage.resetView,
+    setRenderMode: stage.setRenderMode,
+    setBoneTranslucent: stage.setBoneTranslucent,
     dispose: stage.dispose,
   };
 };

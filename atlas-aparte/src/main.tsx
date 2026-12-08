@@ -13,8 +13,8 @@ function App() {
         {/* eslint-disable-next-line @next/next/no-img-element -- aplicación Vite, sin next/image */}
         <img src="/app-icon-192.png" alt="" width={40} height={40} />
         <div>
-          <strong>Atlas de osteosíntesis</strong>
-          <span>Volia S.A.S. · Quito, Ecuador</span>
+          <strong>Volia Labs · Simulador de osteosíntesis</strong>
+          <span>Aprendizaje anatómico, implantes y portafolio · Volia S.A.S. · Quito, Ecuador</span>
         </div>
       </header>
       <main className="shell-main">
