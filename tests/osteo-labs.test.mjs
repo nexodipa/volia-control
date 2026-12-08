@@ -3,13 +3,14 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { ATLAS_REGIONS } from "../lib/osteo-regions.ts";
 import { OSTEO_LABS, labsForRegion, validateLabs } from "../lib/osteo-labs.ts";
+import { DIAMETER_GUIDE, PLATE_FUNCTIONS, SCREW_TYPES, STABILITY_CONCEPTS } from "../lib/osteo-principles.ts";
 import { VOLIA_PORTFOLIO_LINES } from "../lib/volia-portfolio-guide.ts";
 
 const items = JSON.parse(readFileSync(new URL("../public/data/hecam-2026.json", import.meta.url), "utf8")).items;
 const byCode = new Map(items.map((i) => [i.c, i]));
 
-test("todos los casos clínicos del simulador son coherentes con las 5 regiones y códigos HECAM reales", () => {
-  assert.equal(OSTEO_LABS.length, 10);
+test("todos los casos clínicos del simulador son coherentes con las 7 regiones y códigos HECAM reales", () => {
+  assert.equal(OSTEO_LABS.length, 14);
   assert.deepEqual(validateLabs(OSTEO_LABS, ATLAS_REGIONS), []);
   for (const r of ATLAS_REGIONS) {
     assert.equal(labsForRegion(r.id).length, 2, `debe haber 2 casos en ${r.id}`);
@@ -17,6 +18,16 @@ test("todos los casos clínicos del simulador son coherentes con las 5 regiones 
   for (const lab of OSTEO_LABS) {
     assert.ok(byCode.has(lab.voliaLink.hecamCode), `código HECAM faltante ${lab.voliaLink.hecamCode}`);
     assert.ok(lab.step2ReductionTarget.minPct >= 75 && lab.step2ReductionTarget.minPct <= 100);
+  }
+});
+
+test("los principios AO y la guía de diámetros Volia están completos", () => {
+  assert.equal(STABILITY_CONCEPTS.length, 2);
+  assert.equal(PLATE_FUNCTIONS.length, 4);
+  assert.ok(SCREW_TYPES.length >= 5);
+  assert.ok(DIAMETER_GUIDE.length >= 6);
+  for (const row of DIAMETER_GUIDE) {
+    assert.ok(row.diameter && row.drillBit && row.anatomy && row.typicalPlates && row.compatibilityRule);
   }
 });
 

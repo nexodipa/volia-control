@@ -5,8 +5,10 @@ import {
   IMPLANTS, LESSONS, MEASURES, PATTERNS, QUIZ, SOURCES, ZONES,
 } from "./osteo-atlas.ts";
 import type { RegionContent } from "./osteo-region.ts";
+import { ANKLE_REGION } from "./osteo-ankle.ts";
 import { CLAVICLE_REGION } from "./osteo-clavicle.ts";
 import { FEMUR_REGION } from "./osteo-femur.ts";
+import { HAND_REGION } from "./osteo-hand.ts";
 import { HUMERUS_REGION } from "./osteo-humerus.ts";
 import { TIBIA_REGION } from "./osteo-tibia.ts";
 
@@ -44,7 +46,15 @@ export const RADIUS_REGION: RegionContent = {
   catalogModel: { "placas-anatomicas": "plate", "agujas-cables": "kwires", fijadores: "exfix" },
 };
 
-export const ATLAS_REGIONS: RegionContent[] = [RADIUS_REGION, TIBIA_REGION, FEMUR_REGION, HUMERUS_REGION, CLAVICLE_REGION];
+export const ATLAS_REGIONS: RegionContent[] = [
+  RADIUS_REGION,
+  TIBIA_REGION,
+  FEMUR_REGION,
+  HUMERUS_REGION,
+  CLAVICLE_REGION,
+  ANKLE_REGION,
+  HAND_REGION,
+];
 
 export function atlasRegion(id: string): RegionContent {
   return ATLAS_REGIONS.find((r) => r.id === id) ?? RADIUS_REGION;

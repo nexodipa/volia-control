@@ -60,3 +60,12 @@ deploy-log.txt
 /atlas-aparte/public/app-icon*
 /atlas-aparte/public/apple-touch-icon.png
 /atlas-aparte/public/favicon.svg
+
+# Atlas Android (artefactos generados por scripts/build-atlas-apk.mjs)
+/atlas-android/.gradle/
+/atlas-android/build/
+/atlas-android/app/build/
+/atlas-android/app/src/main/assets/www/
+/atlas-android/app/src/main/res/mipmap-*/
+/atlas-android/out/
+/atlas-android/local.properties

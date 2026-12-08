@@ -115,24 +115,72 @@ export default function OsteoDiagram({ regionId }: { regionId: string }) {
     );
   }
 
+  if (regionId === "clavicle") {
+    return (
+      <figure className="atlas-diagram">
+        <svg viewBox="0 0 360 155" role="img" aria-label="Esquema anatómico de clavícula en S y zona de peligro subclavia">
+          <rect width="360" height="155" rx="10" fill="#0d171a" />
+          <text x="16" y="20" fill="#89b8c7" fontSize="10" fontWeight="700">Clavícula en S · Longitud y espacio subclavio</text>
+          <path d="M40,68 C90,52 145,56 185,68 C225,80 275,78 315,64" fill="none" stroke="#e9e0cf" strokeWidth="14" strokeLinecap="round" strokeOpacity="0.86" />
+          <path d="M105,58 C145,56 175,64 235,72" fill="none" stroke="#f0c46c" strokeWidth="4.5" strokeLinecap="round" />
+          <path d="M115,92 C160,96 200,98 250,94" fill="none" stroke="#ff6b7a" strokeWidth="3" strokeDasharray="5 3" />
+          <text x="30" y="46" fill="#d9dfe2" fontSize="8.5">Medial (ECM ↑)</text>
+          <text x="275" y="46" fill="#d9dfe2" fontSize="8.5">Lateral / AC</text>
+          <text x="122" y="45" fill="#f0c46c" fontSize="8.5">Placa anatómica en S (3,5 mm)</text>
+          <text x="98" y="114" fill="#ff8f9a" fontSize="8.5">Zona crítica inferior: vasos subclavios y plexo braquial</text>
+          <text x="64" y="136" fill="#5ce1e6" fontSize="8.5">Criterio quirúrgico habitual: acortamiento &gt; 2 cm o desplazamiento &gt; 100 %</text>
+        </svg>
+        <figcaption>La doble curva en S exige lateralidad derecha/izquierda exacta y control estricto de profundidad inferior sobre los vasos subclavios.</figcaption>
+      </figure>
+    );
+  }
+
+  if (regionId === "ankle") {
+    return (
+      <figure className="atlas-diagram">
+        <svg viewBox="0 0 360 155" role="img" aria-label="Esquema radiográfico de la mortaja del tobillo: espacio claro medial, sindesmosis y maléolo lateral">
+          <rect width="360" height="155" rx="10" fill="#0d171a" />
+          <text x="16" y="20" fill="#89b8c7" fontSize="10" fontWeight="700">Mortaja del tobillo (15°–20° rotación interna)</text>
+          {/* Distal tibia & medial malleolus */}
+          <path d="M52,32 L98,32 L104,88 L56,88 L52,112 L42,110 L42,84 Z" fill="#e9e0cf" fillOpacity="0.86" stroke="#c8beab" strokeWidth="1.2" />
+          {/* Distal fibula */}
+          <path d="M114,32 L128,32 L134,122 L116,120 L114,88 Z" fill="#e9e0cf" fillOpacity="0.86" stroke="#c8beab" strokeWidth="1.2" />
+          {/* Talus */}
+          <rect x="60" y="96" width="48" height="36" rx="8" fill="#d9ceba" fillOpacity="0.86" stroke="#c8beab" strokeWidth="1.2" />
+          {/* Lateral plate & syndesmosis screw */}
+          <rect x="128" y="54" width="5" height="60" rx="2" fill="#f0c46c" />
+          <line x1="132" y1="68" x2="78" y2="66" stroke="#ff6b7a" strokeWidth="2.5" />
+          <text x="155" y="50" fill="#5ce1e6" fontSize="9" fontWeight="700">Espacio claro medial (MCS) &lt; 4 mm</text>
+          <text x="155" y="68" fill="#ff8f9a" fontSize="8.5">Tornillo sindesmal: 25°–30° anteromedial</text>
+          <text x="155" y="86" fill="#d9dfe2" fontSize="8.5">Espacio claro tibiofibular (TFCS) &lt; 6 mm</text>
+          <text x="155" y="104" fill="#f0c46c" fontSize="8.5">Placa anatómica 2,7/3,5 mm o tercio de caña</text>
+          <text x="155" y="122" fill="#d9dfe2" fontSize="8.5">Ángulo talocrural ≈ 83° (longitud del peroné)</text>
+        </svg>
+        <figcaption>La mortaja simétrica, la longitud exacta del peroné y la reducción de la incisura definen el resultado del tobillo.</figcaption>
+      </figure>
+    );
+  }
+
   return (
     <figure className="atlas-diagram">
-      <svg viewBox="0 0 360 155" role="img" aria-label="Esquema anatómico de clavícula en S y zona de peligro subclavia">
+      <svg viewBox="0 0 360 155" role="img" aria-label="Esquema de mano: 5.º metacarpiano, ángulo del boxeador y control rotacional">
         <rect width="360" height="155" rx="10" fill="#0d171a" />
-        <text x="16" y="20" fill="#89b8c7" fontSize="10" fontWeight="700">Clavícula en S · Longitud y espacio subclavio</text>
-        {/* S-curve clavicle */}
-        <path d="M40,68 C90,52 145,56 185,68 C225,80 275,78 315,64" fill="none" stroke="#e9e0cf" strokeWidth="14" strokeLinecap="round" strokeOpacity="0.86" />
-        {/* Superior S-plate */}
-        <path d="M105,58 C145,56 175,64 235,72" fill="none" stroke="#f0c46c" strokeWidth="4.5" strokeLinecap="round" />
-        {/* Danger zone below */}
-        <path d="M115,92 C160,96 200,98 250,94" fill="none" stroke="#ff6b7a" strokeWidth="3" strokeDasharray="5 3" />
-        <text x="30" y="46" fill="#d9dfe2" fontSize="8.5">Medial (ECM ↑)</text>
-        <text x="275" y="46" fill="#d9dfe2" fontSize="8.5">Lateral / AC</text>
-        <text x="122" y="45" fill="#f0c46c" fontSize="8.5">Placa anatómica en S (3,5 mm)</text>
-        <text x="98" y="114" fill="#ff8f9a" fontSize="8.5">Zona crítica inferior: vasos subclavios y plexo braquial</text>
-        <text x="64" y="136" fill="#5ce1e6" fontSize="8.5">Criterio quirúrgico habitual: acortamiento &gt; 2 cm o desplazamiento &gt; 100 %</text>
+        <text x="16" y="20" fill="#89b8c7" fontSize="10" fontWeight="700">Mano · 5.º Metacarpiano y miniplacas 1,5–2,7 mm</text>
+        {/* 4th MC & 5th MC dorsal view */}
+        <rect x="52" y="56" width="16" height="72" rx="6" fill="#d9ceba" fillOpacity="0.82" />
+        <rect x="82" y="58" width="16" height="70" rx="6" fill="#e9e0cf" fillOpacity="0.88" />
+        <rect x="84" y="28" width="12" height="24" rx="5" fill="#d9ceba" fillOpacity="0.82" />
+        {/* Miniplate T */}
+        <path d="M84,65 L96,65 M90,65 L90,104" stroke="#f0c46c" strokeWidth="4.2" strokeLinecap="round" />
+        {/* Convergence arrow */}
+        <line x1="90" y1="28" x2="54" y2="128" stroke="#5ce1e6" strokeWidth="1.2" strokeDasharray="3 3" />
+        <text x="132" y="52" fill="#ff8f9a" fontSize="9" fontWeight="700">Malrotación tolerada: 0° (cero tijera)</text>
+        <text x="132" y="70" fill="#d9dfe2" fontSize="8.5">Cuello 5.º MC: hasta ~30°–40° sin rotación</text>
+        <text x="132" y="88" fill="#d9dfe2" fontSize="8.5">Cuello 2.º–3.º MC: &lt; 10°–15°</text>
+        <text x="132" y="106" fill="#f0c46c" fontSize="8.5">1,5 mm falanges · 2,0 mm MC · 2,4/2,7 mm pie</text>
+        <text x="132" y="124" fill="#5ce1e6" fontSize="8.5">Todos los dedos convergen al escafoides</text>
       </svg>
-      <figcaption>La doble curva en S exige lateralidad derecha/izquierda exacta y control estricto de profundidad inferior sobre los vasos subclavios.</figcaption>
+      <figcaption>Antes de bloquear una miniplaca, flexionar el dedo para comprobar que no cruza sobre el vecino (cero malrotación).</figcaption>
     </figure>
   );
 }

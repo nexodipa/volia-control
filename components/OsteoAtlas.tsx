@@ -9,17 +9,19 @@ import {
   type FamilyId, type Material, type Region,
 } from "../lib/osteo-catalog";
 import { OSTEO_LABS, labsForRegion, type OsteoLabCase } from "../lib/osteo-labs";
+import { DIAMETER_GUIDE, PLATE_FUNCTIONS, SCREW_TYPES, STABILITY_CONCEPTS } from "../lib/osteo-principles";
 import { VOLIA_PORTFOLIO_LINES } from "../lib/volia-portfolio-guide";
 import OsteoDiagram from "./OsteoDiagrams";
 import type { RenderMode, SceneController, SceneFactory } from "./osteo-engine";
 
-type Tab = "simulador" | "explorar" | "fracturas" | "implantes" | "portafolio" | "catalogo" | "lecciones" | "quiz";
+type Tab = "simulador" | "explorar" | "fracturas" | "implantes" | "principios" | "portafolio" | "catalogo" | "lecciones" | "quiz";
 
 const TABS: { id: Tab; label: string }[] = [
   { id: "simulador", label: "Simulador" },
   { id: "explorar", label: "Explorar" },
   { id: "fracturas", label: "Fracturas" },
   { id: "implantes", label: "Implantes" },
+  { id: "principios", label: "Principios" },
   { id: "portafolio", label: "Volia" },
   { id: "catalogo", label: "Catálogo" },
   { id: "lecciones", label: "Lecciones" },
@@ -33,6 +35,8 @@ const SCENES: Record<SceneId, () => Promise<{ createScene: SceneFactory }>> = {
   femur: () => import("./osteo-scene-femur"),
   humerus: () => import("./osteo-scene-humerus"),
   clavicle: () => import("./osteo-scene-clavicle"),
+  ankle: () => import("./osteo-scene-ankle"),
+  hand: () => import("./osteo-scene-hand"),
 };
 const PAGE = 40;
 const PROGRESS_KEY = "volia-osteo-learning-progress-v1";
@@ -423,7 +427,7 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                     );
                   })}
                   <details className="atlas-card">
-                    <summary>Ver todos los casos del simulador ({OSTEO_LABS.length} en 5 regiones)</summary>
+                    <summary>Ver todos los casos del simulador ({OSTEO_LABS.length} en {ATLAS_REGIONS.length} regiones)</summary>
                     <ul className="atlas-lab-all">
                       {OSTEO_LABS.map((lab) => {
                         const r = atlasRegion(lab.regionId);
@@ -739,6 +743,73 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                 ? "Los códigos y nombres son los de la programación 2026 del hospital (HECAM). Para disponibilidad y fichas consulte con Volia."
                 : "Los precios son los públicos del hospital, no el precio de venta de Volia. Para cotizar un caso real use el cotizador."}</p>
               {onOpenQuote && <div className="atlas-actions"><button type="button" onClick={onOpenQuote}>Ir al cotizador</button></div>}
+            </div>
+          )}
+
+          {tab === "principios" && (
+            <div className="atlas-body">
+              <article className="atlas-card">
+                <h3>Principios AO, biomecánica e instrumental Volia</h3>
+                <p>Guía transversal válida para cualquier hueso: cómo funciona la estabilidad, qué hace cada placa o tornillo y qué broca e instrumental corresponde a cada diámetro.</p>
+              </article>
+
+              {STABILITY_CONCEPTS.map((st) => (
+                <article className="atlas-card" key={st.id}>
+                  <h3>{st.name}</h3>
+                  <p><b>Curación:</b> {st.healing}</p>
+                  <p><b>Micromovimiento:</b> {st.gapMotion}</p>
+                  <p><b>Implantes típicos:</b> {st.implants}</p>
+                  <p className="atlas-why">{st.when}</p>
+                </article>
+              ))}
+
+              <article className="atlas-card">
+                <h3>Cuatro funciones mecánicas de una placa</h3>
+                {PLATE_FUNCTIONS.map((pf) => (
+                  <details key={pf.id}>
+                    <summary>{pf.name}</summary>
+                    <p>{pf.principle}</p>
+                    <p><small><b>Ejemplo:</b> {pf.example}</small></p>
+                  </details>
+                ))}
+              </article>
+
+              <article className="atlas-card">
+                <h3>Tipos de tornillos quirúrgicos</h3>
+                {SCREW_TYPES.map((sc) => (
+                  <details key={sc.id}>
+                    <summary>{sc.name}</summary>
+                    <p><b>Diseño:</b> {sc.thread}</p>
+                    <p><b>Uso:</b> {sc.purpose}</p>
+                  </details>
+                ))}
+              </article>
+
+              <article className="atlas-card">
+                <h3>Guía de diámetros, brocas y cajas Volia</h3>
+                <table className="atlas-table">
+                  <caption>Compatibilidad rápida por sistema</caption>
+                  <thead>
+                    <tr>
+                      <th>Sistema / Broca</th>
+                      <th>Anatomía e implante</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {DIAMETER_GUIDE.map((d) => (
+                      <tr key={d.diameter}>
+                        <th scope="row">
+                          <b>{d.diameter}</b>
+                          <small>{d.drillBit}</small>
+                        </th>
+                        <td>
+                          {d.anatomy} <small>{d.typicalPlates} · {d.compatibilityRule}</small>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </article>
             </div>
           )}
 

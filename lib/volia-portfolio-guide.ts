@@ -47,8 +47,8 @@ export const VOLIA_PORTFOLIO_LINES: VoliaPortfolioLine[] = [
     image: "/atlas/linea-placas.png",
     description: "Línea principal de Volia para osteosíntesis periarticular y diafisaria. Incluye placas precontorneadas con bloqueo estándar y de ángulo variable (2.4, 2.7, 3.5 y 4.5 mm) diseñadas para acompañar la anatomía del hueso sin irritar tendones.",
     highlights: [
-      "Radio distal (MR-VA y AVL volar/dorsal), húmero tipo PHILOS, clavícula en S y lateral, tibia proximal/distal y peroné.",
-      "Placas generales LCP 3.5, tercio de caña y reconstrucción bloqueada.",
+      "Radio distal (MR-VA y AVL volar/dorsal), húmero tipo PHILOS, clavícula en S y lateral, tibia proximal/distal, peroné distal y tobillo.",
+      "Placas generales LCP 3.5, tercio de caña (tobillo/peroné) y reconstrucción bloqueada.",
       "Disponibilidad por lateralidad (derecha/izquierda) y variedad de longitudes en caja quirúrgica.",
     ],
     systemsCountLabel: `${platesSystems.length} sistemas registrados en catálogo Volia`,
@@ -79,7 +79,7 @@ export const VOLIA_PORTFOLIO_LINES: VoliaPortfolioLine[] = [
       "Confirmar si la placa requiere ángulo fijo o adaptación moldeable.",
       "Asegurar rango completo de tornillos cortos (6 a 22 mm) en caja.",
     ],
-    regionLink: "radius",
+    regionLink: "hand",
     catalogFamily: "miniplacas",
   },
   {

@@ -23,7 +23,15 @@ test("el Atlas aparte se compila, incluye las 5 escenas e imágenes y su catálo
   assert.ok(existsSync(join(root, "atlas-aparte", "dist", "manifest.webmanifest")));
 
   const assets = readdirSync(join(root, "atlas-aparte", "dist", "assets"));
-  for (const scenePrefix of ["osteo-scene-", "osteo-scene-tibia", "osteo-scene-femur", "osteo-scene-humerus", "osteo-scene-clavicle"]) {
+  for (const scenePrefix of [
+    "osteo-scene-",
+    "osteo-scene-tibia",
+    "osteo-scene-femur",
+    "osteo-scene-humerus",
+    "osteo-scene-clavicle",
+    "osteo-scene-ankle",
+    "osteo-scene-hand",
+  ]) {
     assert.ok(assets.some((f) => f.startsWith(scenePrefix)), `falta ${scenePrefix}`);
   }
   const atlasImgs = readdirSync(join(root, "atlas-aparte", "dist", "atlas"));
