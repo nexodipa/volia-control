@@ -3,7 +3,11 @@
 // sus fracturas y sus implantes encima de este motor. Recibe el módulo `three` ya cargado.
 import type * as T from "three";
 import type { OrbitControls as OrbitControlsType } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { MeshData } from "../lib/osteo-geometry.ts";
+import {
+  boneNoise3D, classifyBoneSurface, computeBoneUVs, createSurgicalTextures, weldSmoothNormals,
+} from "./osteo-textures.ts";
 
 export type Three = typeof T;
 export type Vec3 = [number, number, number];
@@ -41,27 +45,58 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const height = () => Math.max(container.clientHeight, 200);
   const first = opts.views[opts.first];
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.75 : 2));
   renderer.setSize(width(), height());
-  renderer.setClearColor(COLORS.background, 1);
+  renderer.setClearColor(0x000000, 0);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
+  const owned: { dispose(): void }[] = [];
+  const textures = createSurgicalTextures(THREE);
+  owned.push(textures);
+
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new RoomEnvironment();
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    scene.environment = envRT.texture;
+    owned.push(envRT);
+    envScene.dispose();
+    pmrem.dispose();
+  } catch {
+    // Si PMREM no está disponible en un contexto restringido, las luces directas mantienen el render.
+  }
+
   const camera = new THREE.PerspectiveCamera(32, width() / height(), 0.1, 300);
   camera.position.set(...first.pos);
   scene.add(camera);
-  scene.add(new THREE.HemisphereLight(0xf6f8fa, 0x262c30, 0.95));
-  const key = new THREE.DirectionalLight(0xfff5e8, 1.45);
-  key.position.set(4, 6, 9);
+  scene.add(new THREE.HemisphereLight(0xf6f8fa, 0x242a2e, 0.72));
+  const key = new THREE.DirectionalLight(0xfff5e8, 1.55);
+  key.position.set(6, 9, 12);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  key.shadow.camera.near = 1;
+  key.shadow.camera.far = 45;
+  key.shadow.camera.left = -18;
+  key.shadow.camera.right = 18;
+  key.shadow.camera.top = 18;
+  key.shadow.camera.bottom = -18;
+  key.shadow.bias = -0.0005;
+  key.shadow.normalBias = 0.035;
   camera.add(key);
-  const fill = new THREE.DirectionalLight(0xd9ecff, 0.55);
+  camera.add(key.target);
+  const fill = new THREE.DirectionalLight(0xd9ecff, 0.5);
   fill.position.set(-7, 2, 4);
   camera.add(fill);
-  const rim = new THREE.DirectionalLight(0xffffff, 0.5);
-  rim.position.set(0, 5, -9);
+  const rim = new THREE.DirectionalLight(0xffffff, 0.55);
+  rim.position.set(0, 6, -10);
   camera.add(rim);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -76,7 +111,6 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   controls.update();
 
   const entries: Entry[] = [];
-  const owned: { dispose(): void }[] = [];
   const tickers: (() => boolean)[] = [];
   let selected: string | null = null;
   let renderMode: RenderMode = "anatomico";
@@ -91,31 +125,63 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     g.setAttribute("position", new THREE.Float32BufferAttribute(m.positions, 3));
     g.setIndex(m.indices);
     g.computeVertexNormals();
+    const rawNorm = g.getAttribute("normal");
+    const welded = weldSmoothNormals(m.positions, rawNorm.array as Float32Array);
+    g.setAttribute("normal", new THREE.Float32BufferAttribute(welded, 3));
+    g.setAttribute("uv", new THREE.Float32BufferAttribute(computeBoneUVs(m.positions, welded), 2));
     g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(m.positions.length).fill(1), 3));
     owned.push(g);
     return g;
   };
   const material = (rough = 0.7, metal = 0) => {
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: metal, side: THREE.DoubleSide });
+    const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: rough, metalness: metal, side: THREE.DoubleSide });
     owned.push(mat);
     return mat;
   };
-  const boneMat = material(0.76, 0.02);
-  const steelMat = material(0.28, 0.78);
+  const boneMat = material(0.72, 0.02);
+  boneMat.map = textures.boneAlbedoMap;
+  boneMat.bumpMap = textures.boneBumpMap;
+  boneMat.bumpScale = 0.042;
+  boneMat.roughnessMap = textures.boneRoughnessMap;
+  boneMat.clearcoat = 0.09;
+  boneMat.clearcoatRoughness = 0.48;
+  boneMat.sheen = 0.22;
+  boneMat.sheenRoughness = 0.65;
+  boneMat.sheenColor = new THREE.Color(0xfff4e0);
+  boneMat.envMapIntensity = 0.55;
+
+  const steelMat = material(0.24, 0.86);
+  steelMat.bumpMap = textures.metalBumpMap;
+  steelMat.bumpScale = 0.012;
+  steelMat.clearcoat = 0.22;
+  steelMat.clearcoatRoughness = 0.2;
+  steelMat.envMapIntensity = 1.2;
 
   const syncMaterials = () => {
     const xray = renderMode === "fluoroscopia";
-    renderer.setClearColor(xray ? COLORS.xrayBg : COLORS.background, 1);
+    if (xray) renderer.setClearColor(COLORS.xrayBg, 1);
+    else renderer.setClearColor(0x000000, 0);
+    renderer.shadowMap.enabled = !xray;
+
     const translucent = xray || userTranslucent || implantTranslucent;
     boneMat.transparent = translucent;
     boneMat.opacity = xray ? 0.34 : userTranslucent ? 0.45 : implantTranslucent ? 0.55 : 1;
     boneMat.depthWrite = !translucent;
     boneMat.emissive.setHex(xray ? 0x102836 : 0x000000);
-    boneMat.roughness = xray ? 0.9 : 0.76;
+    boneMat.roughness = xray ? 0.9 : 0.72;
+    boneMat.clearcoat = xray ? 0 : 0.09;
+    boneMat.sheen = xray ? 0 : 0.22;
+    boneMat.envMapIntensity = xray ? 0.15 : 0.55;
+    boneMat.map = xray ? null : textures.boneAlbedoMap;
+    boneMat.bumpMap = xray ? null : textures.boneBumpMap;
+    boneMat.roughnessMap = xray ? null : textures.boneRoughnessMap;
     boneMat.needsUpdate = true;
 
-    steelMat.metalness = xray ? 0.1 : 0.78;
-    steelMat.roughness = xray ? 0.4 : 0.28;
+    steelMat.metalness = xray ? 0.1 : 0.86;
+    steelMat.roughness = xray ? 0.4 : 0.24;
+    steelMat.clearcoat = xray ? 0 : 0.22;
+    steelMat.envMapIntensity = xray ? 0.2 : 1.2;
+    steelMat.bumpMap = xray ? null : textures.metalBumpMap;
     steelMat.emissive.setHex(xray ? 0x4a6475 : 0x000000);
     steelMat.needsUpdate = true;
   };
@@ -128,16 +194,30 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     const xray = renderMode === "fluoroscopia";
     const isBone = e.isBone ?? e.mesh.material === boneMat;
     for (let i = 0; i < pos.count; i++) {
-      const zone = typeof e.rule === "function" ? e.rule(pos.getX(i), pos.getY(i), pos.getZ(i)) : e.rule;
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const zone = typeof e.rule === "function" ? e.rule(x, y, z) : e.rule;
       let c: Vec3;
       if (zone === selected) {
         c = COLORS.selected;
       } else if (xray) {
         c = isBone ? COLORS.xrayBone : COLORS.xrayImplant;
       } else if (isBone && norm) {
-        // Variación orgánica sutil según orientación de la normal cortical.
-        const shade = Math.min(1.04, Math.max(0.91, 0.97 + norm.getY(i) * 0.05));
-        c = [e.base[0] * shade, e.base[1] * shade, e.base[2] * shade];
+        const nx = norm.getX(i), ny = norm.getY(i);
+        const surface = classifyBoneSurface(zone, nx, ny);
+        const n = boneNoise3D(x, y, z);
+        if (surface === "cartilage") {
+          const s = 0.96 + 0.06 * n;
+          c = [0.86 * s, 0.90 * s, 0.93 * s];
+        } else if (surface === "trabecular") {
+          const s = 0.86 + 0.24 * n;
+          c = [0.76 * s, 0.60 * s, 0.46 * s];
+        } else if (surface === "metaphysis") {
+          const s = 0.92 + 0.12 * n;
+          c = [0.90 * s, 0.84 * s, 0.72 * s];
+        } else {
+          const shade = (0.91 + 0.13 * n) * (0.96 + 0.05 * ny);
+          c = [e.base[0] * shade, e.base[1] * shade, e.base[2] * shade];
+        }
       } else {
         c = e.base;
       }
@@ -146,6 +226,8 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     col.needsUpdate = true;
   };
   const addEntry = (mesh: T.Mesh, rule: ZoneRule, base: Vec3, parent: T.Object3D) => {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     const e: Entry = { mesh, rule, base, isBone: mesh.material === boneMat };
     entries.push(e);
     paint(e);

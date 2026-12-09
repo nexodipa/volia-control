@@ -5593,7 +5593,7 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 .atlas-regions button { border: 1px solid #b9c9c5; background: #fff; border-radius: 999px; padding: 6px 14px; font-size: .84rem; cursor: pointer; color: var(--ink); }
 .atlas-regions button.active { background: #c92a3a; border-color: #c92a3a; color: #fff; }
 .atlas-stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .9fr); gap: 16px; align-items: start; }
-.atlas-viewer { position: relative; border-radius: 14px; overflow: hidden; background: #15191b; border: 1px solid #0c0f10; }
+.atlas-viewer { position: relative; border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 42%, #232a2d 0%, #121618 100%); border: 1px solid #0c0f10; }
 .atlas-canvas { height: min(72vh, 640px); min-height: 380px; width: 100%; }
 .atlas-overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: #d9dfe2; font-size: .92rem; background: rgba(21, 25, 27, .82); }
 .atlas-views { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 4px; }
