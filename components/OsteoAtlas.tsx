@@ -10,13 +10,16 @@ import {
 } from "../lib/osteo-catalog";
 import { OSTEO_LABS, labsForRegion, type OsteoLabCase } from "../lib/osteo-labs";
 import { DIAMETER_GUIDE, PLATE_FUNCTIONS, SCREW_TYPES, STABILITY_CONCEPTS, TRAINING_FLASHCARDS } from "../lib/osteo-principles";
+import { procedureForRegion, SURGICAL_TOOLS, type SurgicalToolId, type SurgeryStep } from "../lib/osteo-surgery-sim";
 import type { VoliaPortfolioLine } from "../lib/volia-portfolio-guide";
 import OsteoDiagram from "./OsteoDiagrams";
-import type { RenderMode, SceneController, SceneFactory } from "./osteo-engine";
+import { InstrumentTray, SurgicalToolIcon } from "./SurgicalInstruments";
+import type { RenderMode, SceneController, SceneFactory, Vec3 } from "./osteo-engine";
 
-type Tab = "simulador" | "explorar" | "fracturas" | "implantes" | "principios" | "portafolio" | "catalogo" | "lecciones" | "quiz";
+type Tab = "quirofano" | "simulador" | "explorar" | "fracturas" | "implantes" | "principios" | "portafolio" | "catalogo" | "lecciones" | "quiz";
 
 const TABS: { id: Tab; label: string }[] = [
+  { id: "quirofano", label: "Quirófano" },
   { id: "simulador", label: "Simulador" },
   { id: "explorar", label: "Explorar" },
   { id: "fracturas", label: "Fracturas" },
@@ -42,7 +45,7 @@ const SCENES: Record<SceneId, () => Promise<{ createScene: SceneFactory }>> = {
 const PAGE = 40;
 const PROGRESS_KEY = "volia-osteo-learning-progress-v1";
 
-type RegionProgress = { lessons: string[]; bestQuiz: number | null; labs?: string[] };
+type RegionProgress = { lessons: string[]; bestQuiz: number | null; labs?: string[]; surgeries?: string[] };
 type LearningProgress = Record<string, RegionProgress>;
 const loadLearningProgress = (): LearningProgress => {
   if (typeof window === "undefined") return {};
@@ -73,8 +76,10 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
 }) {
   const holder = useRef<HTMLDivElement>(null);
   const scene = useRef<SceneController | null>(null);
+  const onSceneSelectRef = useRef<(z: string | null) => void>(() => {});
+  const onBoneTapRef = useRef<(z: string, p: Vec3) => void>(() => {});
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
-  const [tab, setTab] = useState<Tab>("simulador");
+  const [tab, setTab] = useState<Tab>("quirofano");
   const [regionId, setRegionId] = useState("radius");
   const reg = atlasRegion(regionId);
   const [view, setView] = useState(reg.firstView);
@@ -98,6 +103,14 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const [labStep4Answer, setLabStep4Answer] = useState<number | null>(null);
   const pendingSceneSync = useRef<{ fractureId: string; view: string; reductionPct: number; implants: Set<string> } | null>(null);
 
+  // Estado del Quirófano interactivo con bandeja 3D.
+  const [surgeryMode, setSurgeryMode] = useState<"guided" | "free">("guided");
+  const [surgeryStarted, setSurgeryStarted] = useState(false);
+  const [surgeryStepIdx, setSurgeryStepIdx] = useState(0);
+  const [selectedTool, setSelectedTool] = useState<SurgicalToolId | null>(null);
+  const [surgeryFeedback, setSurgeryFeedback] = useState<{ kind: "ok" | "warn" | "info"; text: string; readout?: string } | null>(null);
+  const [surgeryReadouts, setSurgeryReadouts] = useState<string[]>([]);
+
   const [hecam, setHecam] = useState<HecamItem[] | null>(null);
   const [hecamError, setHecamError] = useState("");
   const [family, setFamily] = useState<FamilyId | "">("");
@@ -120,6 +133,10 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
     () => Object.values(learningProgress).reduce((acc, p) => acc + (p.labs?.length ?? 0), 0),
     [learningProgress],
   );
+  const totalCompletedSurgeries = useMemo(
+    () => Object.values(learningProgress).reduce((acc, p) => acc + (p.surgeries?.length ?? 0), 0),
+    [learningProgress],
+  );
   const saveRegionProgress = (targetRegionId: string, next: RegionProgress) => {
     setLearningProgress((prev) => {
       const all = { ...prev, [targetRegionId]: next };
@@ -138,6 +155,13 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
     if (labs.has(lab.id)) return;
     labs.add(lab.id);
     saveRegionProgress(lab.regionId, { ...prev, labs: [...labs] });
+  };
+  const markSurgeryComplete = (targetRegionId: string) => {
+    const prev = learningProgress[targetRegionId] ?? { lessons: [], bestQuiz: null, labs: [], surgeries: [] };
+    const surgeries = new Set(prev.surgeries ?? []);
+    if (surgeries.has(targetRegionId)) return;
+    surgeries.add(targetRegionId);
+    saveRegionProgress(targetRegionId, { ...prev, surgeries: [...surgeries] });
   };
   const recordQuizScore = (pct: number) => {
     const current = learningProgress[regionId] ?? { lessons: [], bestQuiz: null, labs: [] };
@@ -163,7 +187,8 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
         ]);
         if (!alive || !holder.current) return;
         controller = sceneMod.createScene(THREE, controlsMod.OrbitControls, holder.current, {
-          onSelect: (z) => { setZone(z); if (z) setTab("explorar"); },
+          onSelect: (z) => onSceneSelectRef.current(z),
+          onBoneTap: (z, p) => onBoneTapRef.current(z, p),
         });
         scene.current = controller;
         controller.setRenderMode(renderMode);
@@ -239,6 +264,13 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
     setAnswers([]);
     setStep(0);
     if (!opts?.keepTab) setActiveLabId(null);
+    setSurgeryStarted(false);
+    setSurgeryStepIdx(0);
+    setSelectedTool(null);
+    setSurgeryFeedback(null);
+    setSurgeryReadouts([]);
+    scene.current?.setTargetBeacon?.(null);
+    scene.current?.setTempWire?.(null);
   };
 
   const pickFracture = (id: string) => {
@@ -319,6 +351,172 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const activeLab = activeLabId ? OSTEO_LABS.find((l) => l.id === activeLabId) ?? null : null;
   const regionLabs = labsForRegion(regionId);
   const reduced = reductionPct >= 95;
+  const procedure = procedureForRegion(reg.sceneId);
+  const currentSurgeryStep = surgeryStarted && surgeryStepIdx < procedure.steps.length ? procedure.steps[surgeryStepIdx] : null;
+  const regionSurgeryDone = Boolean(regionProgress.surgeries?.includes(reg.sceneId));
+
+  const startGuidedSurgery = () => {
+    setTab("quirofano");
+    setSurgeryMode("guided");
+    setSurgeryStarted(true);
+    setSurgeryStepIdx(0);
+    setSelectedTool(null);
+    setSurgeryReadouts([]);
+    setZone(null);
+    setShown(new Set());
+    scene.current?.setImplants(new Set());
+    scene.current?.setTempWire?.(null);
+    setFracture(procedure.fractureId);
+    setReductionPct(0);
+    scene.current?.setFracture(procedure.fractureId);
+    scene.current?.setReduction(1);
+    const firstStep = procedure.steps[0];
+    goView(firstStep.view);
+    setSurgeryFeedback({
+      kind: "info",
+      text: `Paso 1: selecciona «${SURGICAL_TOOLS[firstStep.toolId].shortName}» en la bandeja y toca el marcador verde cian en el hueso.`,
+    });
+  };
+
+  const applyStepAction = (stepDef: SurgeryStep, tapPos: Vec3, guided: boolean) => {
+    const pos = guided ? stepDef.targetPos : tapPos;
+    const dir = stepDef.targetDir;
+    scene.current?.playInstrumentAnim?.({ tool: stepDef.toolId, pos, dir });
+    if (stepDef.actionEffect === "reduce") {
+      updateReductionPct(100);
+    } else if (stepDef.actionEffect === "temp_wire") {
+      scene.current?.setTempWire?.({
+        from: pos,
+        to: [pos[0] + dir[0] * 2.4, pos[1] + dir[1] * 2.4, pos[2] + dir[2] * 2.4],
+      });
+    } else if (stepDef.actionEffect === "show_implant") {
+      mountImplantOnly(procedure.implantId);
+    } else if (stepDef.actionEffect === "measure_depth" && stepDef.measurementReadout) {
+      setSurgeryReadouts((prev) =>
+        prev.includes(stepDef.measurementReadout!) ? prev : [...prev, stepDef.measurementReadout!],
+      );
+    } else if (stepDef.actionEffect === "lock_screw") {
+      mountImplantOnly(procedure.implantId);
+      scene.current?.setTempWire?.(null);
+    } else if (stepDef.actionEffect === "fluoro_check") {
+      setRenderMode("fluoroscopia");
+      scene.current?.setTempWire?.(null);
+    }
+  };
+
+  const completeGuidedStep = (stepDef: SurgeryStep, tapPos: Vec3) => {
+    applyStepAction(stepDef, tapPos, true);
+    const nextIdx = surgeryStepIdx + 1;
+    setSurgeryStepIdx(nextIdx);
+    setSelectedTool(null);
+    if (nextIdx < procedure.steps.length) {
+      const nextStep = procedure.steps[nextIdx];
+      goView(nextStep.view);
+      setSurgeryFeedback({
+        kind: "ok",
+        text: `¡Excelente! ${stepDef.title}. Siguiente (${nextStep.stepNumber}/6): toma «${SURGICAL_TOOLS[nextStep.toolId].shortName}».`,
+        readout: stepDef.measurementReadout,
+      });
+    } else {
+      markSurgeryComplete(reg.sceneId);
+      setSurgeryFeedback({
+        kind: "ok",
+        text: `¡Cirugía 3D completada! Osteosíntesis de ${reg.label} estabilizada y verificada.`,
+        readout: stepDef.measurementReadout,
+      });
+    }
+  };
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    if (tab === "quirofano" && surgeryMode === "guided" && currentSurgeryStep) {
+      scene.current?.setTargetBeacon?.({
+        pos: currentSurgeryStep.targetPos,
+        dir: currentSurgeryStep.targetDir,
+        label: currentSurgeryStep.title,
+      });
+    } else {
+      scene.current?.setTargetBeacon?.(null);
+    }
+  }, [tab, surgeryMode, currentSurgeryStep, status]);
+
+  useEffect(() => {
+    onSceneSelectRef.current = (z) => {
+      if (tab === "quirofano" || selectedTool) return;
+      setZone(z);
+      if (z) setTab("explorar");
+    };
+    onBoneTapRef.current = (_z, point) => {
+      if (tab !== "quirofano") return;
+      if (surgeryMode === "free") {
+        if (!selectedTool) {
+          setSurgeryFeedback({ kind: "info", text: "Elige cualquier instrumento de la bandeja inferior para probarlo en el hueso 3D." });
+          return;
+        }
+        const dir: Vec3 = [0, 0, -1];
+        scene.current?.playInstrumentAnim?.({ tool: selectedTool, pos: point, dir });
+        if (selectedTool === "clamp") {
+          updateReductionPct(100);
+          setSurgeryFeedback({ kind: "ok", text: "Pinza de reducción aplicada: fragmentos alineados al 100%." });
+        } else if (selectedTool === "kwire") {
+          scene.current?.setTempWire?.({ from: point, to: [point[0] - 0.9, point[1] + 0.85, point[2] - 1.2] });
+          setSurgeryFeedback({ kind: "ok", text: "Aguja de Kirschner (K-wire 1.6 mm) colocada de forma provisional." });
+        } else if (selectedTool === "implant") {
+          const impId = procedure.implantId || Object.keys(reg.implants)[0];
+          mountImplantOnly(impId);
+          setSurgeryFeedback({ kind: "ok", text: `Implante Volia (${reg.implants[impId]?.name ?? impId}) posicionado sobre el hueso.` });
+        } else if (selectedTool === "drill") {
+          setSurgeryFeedback({ kind: "ok", text: "Túnel óseo labrado coaxial a través de guía de broca." });
+        } else if (selectedTool === "depth-gauge") {
+          const estMm = 14 + (Math.round(Math.abs(point[0] * 3 + point[1] * 2)) % 24);
+          const readout = `Lectura libre: ${estMm} mm bicortical`;
+          setSurgeryReadouts((prev) => [readout, ...prev.slice(0, 3)]);
+          setSurgeryFeedback({ kind: "ok", text: "Medidor de profundidad enganchado en cortical opuesta.", readout });
+        } else if (selectedTool === "screwdriver") {
+          setSurgeryFeedback({ kind: "ok", text: "Tornillo bloqueado con limitador dinamométrico." });
+        } else if (selectedTool === "caliper") {
+          setSurgeryFeedback({ kind: "ok", text: "Foco / canal preparado y medido para el implante." });
+        } else if (selectedTool === "carm") {
+          const nextMode = renderMode === "fluoroscopia" ? "anatomico" : "fluoroscopia";
+          setRenderMode(nextMode);
+          setSurgeryFeedback({
+            kind: "ok",
+            text: nextMode === "fluoroscopia" ? "Arco en C activado (Fluoroscopia)." : "Arco en C desactivado (Vista anatómica).",
+          });
+        }
+        return;
+      }
+
+      if (!surgeryStarted || !currentSurgeryStep) return;
+      if (!selectedTool) {
+        setSurgeryFeedback({
+          kind: "warn",
+          text: `Primero toma «${SURGICAL_TOOLS[currentSurgeryStep.toolId].shortName}» de la bandeja quirúrgica.`,
+        });
+        return;
+      }
+      if (selectedTool !== currentSurgeryStep.toolId) {
+        setSurgeryFeedback({
+          kind: "warn",
+          text: `Tienes «${SURGICAL_TOOLS[selectedTool].shortName}». Para el paso ${currentSurgeryStep.stepNumber} necesitas «${SURGICAL_TOOLS[currentSurgeryStep.toolId].name}».`,
+        });
+        return;
+      }
+      const dist = Math.hypot(
+        point[0] - currentSurgeryStep.targetPos[0],
+        point[1] - currentSurgeryStep.targetPos[1],
+        point[2] - currentSurgeryStep.targetPos[2],
+      );
+      if (currentSurgeryStep.toolId !== "carm" && dist > 5.0) {
+        setSurgeryFeedback({
+          kind: "warn",
+          text: `Apunta cerca del marcador verde cian sobre el hueso para ejecutar: ${currentSurgeryStep.title}.`,
+        });
+        return;
+      }
+      completeGuidedStep(currentSurgeryStep, point);
+    };
+  });
 
   return (
     <div className="atlas">
@@ -328,6 +526,7 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
           <strong>Laboratorio de osteosíntesis y portafolio Volia</strong>
           <p>{reg.intro}</p>
           <div className="atlas-learning-progress" aria-live="polite">
+            <span>Cirugías 3D: <b>{totalCompletedSurgeries}/{ATLAS_REGIONS.length}</b></span>
             <span>Labs completados: <b>{totalCompletedLabs}/{OSTEO_LABS.length}</b></span>
             <span>Lecciones ({reg.label}): <b>{completedLessons.size}/{reg.lessons.length}</b> ({lessonPercent}%)</span>
             <span>Mejor quiz: <b>{regionProgress.bestQuiz === null ? "Sin completar" : `${regionProgress.bestQuiz}%`}</b></span>
@@ -351,11 +550,19 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
       </div>
 
       <div className="atlas-stage">
-        <div className={`atlas-viewer ${fullscreen ? "fullscreen" : ""}`}>
+        <div className="atlas-viewer-col">
+        <div className={`atlas-viewer ${fullscreen ? "fullscreen" : ""}${selectedTool && status === "ready" ? " tool-armed" : ""}`}>
           <div className="atlas-canvas" ref={holder} aria-label={reg.modelLabel} role="img" />
           {renderMode === "fluoroscopia" && status === "ready" && (
             <div className="atlas-carm-overlay" aria-hidden="true">
               <span>ARCO EN C · FLUOROSCOPIA</span>
+            </div>
+          )}
+          {selectedTool && status === "ready" && (
+            <div className="atlas-tool-pill" role="status">
+              <SurgicalToolIcon toolId={selectedTool} className="atlas-pill-ico" />
+              <span>En mano: <b>{SURGICAL_TOOLS[selectedTool].shortName}</b> · toca el hueso</span>
+              <button type="button" onClick={() => setSelectedTool(null)}>Soltar</button>
             </div>
           )}
           {status === "loading" && <div className="atlas-overlay">Cargando el modelo 3D…</div>}
@@ -433,12 +640,160 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
           {info && <div className={`atlas-hint on ${fracture !== "none" ? "above-bar" : ""}`}>{info.name}</div>}
         </div>
 
+        {tab === "quirofano" && (
+          <InstrumentTray
+            selectedTool={selectedTool}
+            expectedTool={surgeryStarted && currentSurgeryStep ? currentSurgeryStep.toolId : undefined}
+            onSelectTool={setSelectedTool}
+            mode={surgeryMode}
+            disabled={status !== "ready"}
+          />
+        )}
+        </div>
+
         <aside className="atlas-panel">
           <div className="atlas-tabs" role="tablist">
             {TABS.map((t) => (
               <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={tab === t.id ? "active" : ""} onClick={() => setTab(t.id)}>{t.label}</button>
             ))}
           </div>
+
+          {tab === "quirofano" && (
+            <div className="atlas-body">
+              <article className="atlas-card">
+                <div className="atlas-card-head">
+                  <h3>Quirófano interactivo · {reg.label}</h3>
+                  {regionSurgeryDone && <span className="atlas-lesson-done">Cirugía completada</span>}
+                </div>
+                <p>{procedure.title}</p>
+                <small>{procedure.indication}</small>
+                <div className="atlas-submode-bar" role="group" aria-label="Modo de práctica quirúrgica">
+                  <button
+                    type="button"
+                    className={surgeryMode === "guided" ? "active" : ""}
+                    onClick={() => { setSurgeryMode("guided"); setSurgeryFeedback(null); }}
+                  >
+                    Cirugía guiada (6 pasos)
+                  </button>
+                  <button
+                    type="button"
+                    className={surgeryMode === "free" ? "active" : ""}
+                    onClick={() => { setSurgeryMode("free"); setSurgeryFeedback({ kind: "info", text: "Modo libre activo: elige cualquier instrumento en la bandeja y úsalo sobre el hueso 3D." }); }}
+                  >
+                    Práctica libre de instrumental
+                  </button>
+                </div>
+              </article>
+
+              {surgeryFeedback && (
+                <article className={`atlas-card atlas-feedback ${surgeryFeedback.kind}`} aria-live="polite">
+                  <p>{surgeryFeedback.text}</p>
+                  {surgeryFeedback.readout && (
+                    <div className="atlas-readout">
+                      <span>Medición intraoperatoria:</span>
+                      <b>{surgeryFeedback.readout}</b>
+                    </div>
+                  )}
+                </article>
+              )}
+
+              {surgeryMode === "guided" ? (
+                !surgeryStarted ? (
+                  <article className="atlas-card">
+                    <h3>Secuencia quirúrgica ({procedure.steps.length} pasos)</h3>
+                    <p>Inicia el caso quirúrgico en 3D para cargar la fractura desplazada, seguir los marcadores luminosos y utilizar el instrumental real paso a paso.</p>
+                    <ol className="atlas-surgery-steps">
+                      {procedure.steps.map((s) => (
+                        <li key={s.id}>
+                          <span className="atlas-step-num">{s.stepNumber}</span>
+                          <div>
+                            <strong>{s.title}</strong>
+                            <small>{SURGICAL_TOOLS[s.toolId].shortName}</small>
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                    <div className="atlas-lab-nav">
+                      <button type="button" className="active" onClick={startGuidedSurgery}>
+                        {regionSurgeryDone ? "Repetir cirugía 3D" : "Iniciar cirugía 3D"}
+                      </button>
+                    </div>
+                  </article>
+                ) : currentSurgeryStep ? (
+                  <article className="atlas-card">
+                    <div className="atlas-card-head">
+                      <span className="atlas-step-pill">Paso {currentSurgeryStep.stepNumber} de {procedure.steps.length}</span>
+                      <button type="button" onClick={startGuidedSurgery}>Reiniciar</button>
+                    </div>
+                    <h3>{currentSurgeryStep.title}</h3>
+                    <p>{currentSurgeryStep.instruction}</p>
+                    <div className="atlas-surgery-tool-req">
+                      <SurgicalToolIcon toolId={currentSurgeryStep.toolId} className="atlas-req-ico" />
+                      <div>
+                        <strong>Instrumento requerido: {SURGICAL_TOOLS[currentSurgeryStep.toolId].name}</strong>
+                        <small>{currentSurgeryStep.clinicalPearl}</small>
+                      </div>
+                    </div>
+                    {surgeryReadouts.length > 0 && (
+                      <div className="atlas-readout-list">
+                        {surgeryReadouts.map((r) => <span key={r} className="atlas-readout">{r}</span>)}
+                      </div>
+                    )}
+                    <div className="atlas-lab-nav">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedTool(currentSurgeryStep.toolId)}
+                        className={selectedTool === currentSurgeryStep.toolId ? "active" : ""}
+                      >
+                        {selectedTool === currentSurgeryStep.toolId ? "Instrumento listo" : `Tomar ${SURGICAL_TOOLS[currentSurgeryStep.toolId].shortName}`}
+                      </button>
+                      <button
+                        type="button"
+                        className="active"
+                        onClick={() => completeGuidedStep(currentSurgeryStep, currentSurgeryStep.targetPos)}
+                      >
+                        Aplicar en marcador 3D
+                      </button>
+                    </div>
+                  </article>
+                ) : (
+                  <article className="atlas-card">
+                    <h3>¡Cirugía 3D finalizada!</h3>
+                    <p>Completaste los 6 pasos de {procedure.title} en {reg.label}.</p>
+                    {surgeryReadouts.length > 0 && (
+                      <div className="atlas-readout-list">
+                        {surgeryReadouts.map((r) => <span key={r} className="atlas-readout">{r}</span>)}
+                      </div>
+                    )}
+                    <div className="atlas-lab-nav">
+                      <button type="button" onClick={() => setRenderMode((m) => m === "fluoroscopia" ? "anatomico" : "fluoroscopia")}>
+                        {renderMode === "fluoroscopia" ? "Ver anatómico" : "Ver control Rayos X"}
+                      </button>
+                      <button type="button" className="active" onClick={startGuidedSurgery}>Repetir cirugía 3D</button>
+                    </div>
+                  </article>
+                )
+              ) : (
+                <article className="atlas-card">
+                  <h3>Práctica libre de instrumental</h3>
+                  <p>Selecciona cualquier herramienta en la bandeja inferior y toca el hueso para ver su acción 3D y biomecánica sin restricciones de secuencia.</p>
+                  {surgeryReadouts.length > 0 && (
+                    <div className="atlas-readout-list">
+                      {surgeryReadouts.map((r) => <span key={r} className="atlas-readout">{r}</span>)}
+                    </div>
+                  )}
+                  <div className="atlas-lab-nav">
+                    <button type="button" onClick={() => pickFracture(procedure.fractureId)}>
+                      Cargar fractura ({procedure.fractureId.toUpperCase()})
+                    </button>
+                    <button type="button" onClick={() => { setShown(new Set()); scene.current?.setImplants(new Set()); scene.current?.setTempWire?.(null); }}>
+                      Limpiar implantes
+                    </button>
+                  </div>
+                </article>
+              )}
+            </div>
+          )}
 
           {tab === "simulador" && (
             <div className="atlas-body">

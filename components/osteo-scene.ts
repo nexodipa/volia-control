@@ -24,6 +24,7 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     views: RADIUS_VIEWS,
     first: "volar",
     onSelect: callbacks.onSelect,
+    onBoneTap: callbacks.onBoneTap,
     onView: (view) => {
       const articularView = view === "articular";
       handPivot.visible = !articularView;
@@ -185,6 +186,9 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     setAutoRotate: stage.setAutoRotate,
     setRenderMode: stage.setRenderMode,
     setBoneTranslucent: stage.setBoneTranslucent,
+    setTargetBeacon: stage.setTargetBeacon,
+    setTempWire: stage.setTempWire,
+    playInstrumentAnim: stage.playInstrumentAnim,
     dispose: stage.dispose,
   };
 };

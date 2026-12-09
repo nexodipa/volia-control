@@ -15,6 +15,18 @@ export type ViewDef = { pos: Vec3; target: Vec3 };
 export type ZoneRule = string | ((x: number, y: number, z: number) => string);
 export type Entry = { mesh: T.Mesh; rule: ZoneRule; base: Vec3; isBone?: boolean };
 export type RenderMode = "anatomico" | "fluoroscopia";
+export type InstrumentAnimKind =
+  | "clamp"
+  | "kwire"
+  | "implant"
+  | "drill"
+  | "depth-gauge"
+  | "screwdriver"
+  | "caliper"
+  | "carm";
+export type ToolAnimSpec = { tool: InstrumentAnimKind; pos: Vec3; dir: Vec3 };
+export type BeaconSpec = { pos: Vec3; dir: Vec3; label?: string } | null;
+export type TempWireSpec = { from: Vec3; to: Vec3 } | null;
 
 export const COLORS = {
   background: 0x15191b,
@@ -36,6 +48,7 @@ export type StageOptions = {
   first: string;
   distance?: { min: number; max: number };
   onSelect(zone: string | null): void;
+  onBoneTap?(zone: string, point: Vec3): void;
   /** Se llama al cambiar de vista, para que la región oculte lo que tapa. */
   onView?(view: string): void;
 };
@@ -260,7 +273,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   let down: { x: number; y: number } | null = null;
   const visibleChain = (o: T.Object3D | null) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
 
-  const pick = (clientX: number, clientY: number): string | null => {
+  const pick = (clientX: number, clientY: number): { zone: string; point: Vec3 } | null => {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
@@ -269,9 +282,10 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     const hit = hits[0];
     const entry = entries.find((e) => e.mesh === hit.object);
     if (!entry) return null;
-    if (typeof entry.rule !== "function") return entry.rule;
+    const point: Vec3 = [hit.point.x, hit.point.y, hit.point.z];
+    if (typeof entry.rule !== "function") return { zone: entry.rule, point };
     const local = entry.mesh.worldToLocal(hit.point.clone());
-    return entry.rule(local.x, local.y, local.z);
+    return { zone: entry.rule(local.x, local.y, local.z), point };
   };
   const onDown = (ev: PointerEvent) => { down = { x: ev.clientX, y: ev.clientY }; };
   const onUp = (ev: PointerEvent) => {
@@ -279,7 +293,9 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
     down = null;
     if (moved > 5) return;
-    opts.onSelect(pick(ev.clientX, ev.clientY));
+    const picked = pick(ev.clientX, ev.clientY);
+    opts.onSelect(picked ? picked.zone : null);
+    if (picked) opts.onBoneTap?.(picked.zone, picked.point);
   };
   const onContextLost = (ev: Event) => { ev.preventDefault(); };
   const onContextRestored = () => { request(); };
@@ -336,9 +352,287 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   });
   observer.observe(container);
 
+  // ---------- instrumental quirúrgico 3D interactivo ----------
+  const toolGroup = new THREE.Group();
+  scene.add(toolGroup);
+
+  const beaconMat = new THREE.MeshBasicMaterial({ color: 0x38d9c0, transparent: true, opacity: 0.88, depthTest: false });
+  const beaconCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false });
+  const beaconAxisMat = new THREE.MeshBasicMaterial({ color: 0x38d9c0, transparent: true, opacity: 0.48 });
+  owned.push(beaconMat, beaconCoreMat, beaconAxisMat);
+
+  const beaconGroup = new THREE.Group();
+  beaconGroup.visible = false;
+  const beaconRingGeo = new THREE.TorusGeometry(0.45, 0.045, 12, 32);
+  const beaconCoreGeo = new THREE.SphereGeometry(0.13, 14, 12);
+  const beaconAxisGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.35, 10);
+  owned.push(beaconRingGeo, beaconCoreGeo, beaconAxisGeo);
+
+  const beaconRing = new THREE.Mesh(beaconRingGeo, beaconMat);
+  beaconRing.rotation.x = Math.PI / 2;
+  const beaconCore = new THREE.Mesh(beaconCoreGeo, beaconCoreMat);
+  const beaconAxis = new THREE.Mesh(beaconAxisGeo, beaconAxisMat);
+  beaconAxis.position.y = -0.55;
+  beaconGroup.add(beaconRing, beaconCore, beaconAxis);
+  toolGroup.add(beaconGroup);
+
+  let beaconPhase = 0;
+  let tempWireGroup: T.Group | null = null;
+  const tempWireOwned: { dispose(): void }[] = [];
+  const disposeTempWire = () => {
+    if (tempWireGroup) {
+      toolGroup.remove(tempWireGroup);
+      tempWireGroup = null;
+    }
+    while (tempWireOwned.length) tempWireOwned.pop()?.dispose();
+  };
+
+  type ActiveToolAnim = {
+    group: T.Group;
+    tool: InstrumentAnimKind;
+    parts: T.Object3D[];
+    disposables: { dispose(): void }[];
+    startMs: number;
+    durationMs: number;
+  };
+  let activeToolAnim: ActiveToolAnim | null = null;
+  const disposeToolAnim = () => {
+    if (!activeToolAnim) return;
+    toolGroup.remove(activeToolAnim.group);
+    activeToolAnim.disposables.forEach((d) => d.dispose());
+    activeToolAnim = null;
+  };
+
+  const setTargetBeacon = (spec: BeaconSpec) => {
+    if (!spec) {
+      beaconGroup.visible = false;
+      request();
+      return;
+    }
+    beaconGroup.visible = true;
+    beaconGroup.position.set(...spec.pos);
+    const dir = new THREE.Vector3(...spec.dir);
+    if (dir.lengthSq() > 1e-6) {
+      // Alinea el eje +Y del beacon hacia afuera de la superficie (-dir = eje de aproximación del instrumento)
+      const approach = dir.clone().normalize().negate();
+      beaconGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), approach);
+    } else {
+      beaconGroup.quaternion.identity();
+    }
+    request();
+  };
+
+  const setTempWire = (spec: TempWireSpec) => {
+    disposeTempWire();
+    if (!spec) {
+      request();
+      return;
+    }
+    const va = new THREE.Vector3(...spec.from);
+    const vb = new THREE.Vector3(...spec.to);
+    const diff = vb.clone().sub(va);
+    const len = Math.max(0.25, diff.length());
+    const wireGeo = new THREE.CylinderGeometry(0.055, 0.055, len, 12);
+    const tipGeo = new THREE.ConeGeometry(0.065, 0.22, 12);
+    const wireMat = new THREE.MeshStandardMaterial({
+      color: 0xd9e4ef,
+      metalness: 0.88,
+      roughness: 0.2,
+    });
+    tempWireOwned.push(wireGeo, tipGeo, wireMat);
+
+    const g = new THREE.Group();
+    const shaft = new THREE.Mesh(wireGeo, wireMat);
+    shaft.position.copy(va.clone().add(vb).multiplyScalar(0.5));
+    const unit = diff.normalize();
+    shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), unit);
+
+    const tip = new THREE.Mesh(tipGeo, wireMat);
+    tip.position.copy(vb.clone().addScaledVector(unit, 0.11));
+    tip.quaternion.copy(shaft.quaternion);
+
+    g.add(shaft, tip);
+    toolGroup.add(g);
+    tempWireGroup = g;
+    request();
+  };
+
+  const playInstrumentAnim = (spec: ToolAnimSpec) => {
+    disposeToolAnim();
+    const g = new THREE.Group();
+    g.position.set(...spec.pos);
+    const dir = new THREE.Vector3(...spec.dir);
+    const approach = dir.lengthSq() > 1e-6 ? dir.clone().normalize().negate() : new THREE.Vector3(0, 1, 0);
+    g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), approach);
+
+    const disposables: { dispose(): void }[] = [];
+    const parts: T.Object3D[] = [];
+    const steelToolMat = new THREE.MeshStandardMaterial({ color: 0xcfd9e3, metalness: 0.88, roughness: 0.22 });
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x12786a, metalness: 0.2, roughness: 0.45 });
+    const goldToolMat = new THREE.MeshStandardMaterial({ color: 0xc9a84c, metalness: 0.82, roughness: 0.28 });
+    const glowMat = new THREE.MeshBasicMaterial({ color: 0x38d9c0, transparent: true, opacity: 0.55 });
+    disposables.push(steelToolMat, handleMat, goldToolMat, glowMat);
+
+    const addGeo = <G extends T.BufferGeometry>(geo: G) => { disposables.push(geo); return geo; };
+
+    if (spec.tool === "clamp") {
+      const jawGeo = addGeo(new THREE.TorusGeometry(0.75, 0.08, 10, 22, Math.PI * 0.72));
+      const handleGeo = addGeo(new THREE.CylinderGeometry(0.06, 0.07, 1.8, 10));
+      const leftArm = new THREE.Group();
+      const j1 = new THREE.Mesh(jawGeo, steelToolMat);
+      j1.rotation.z = -Math.PI * 0.15;
+      const h1 = new THREE.Mesh(handleGeo, goldToolMat);
+      h1.position.set(-0.25, 1.4, 0);
+      leftArm.add(j1, h1);
+
+      const rightArm = new THREE.Group();
+      const j2 = new THREE.Mesh(jawGeo, steelToolMat);
+      j2.rotation.y = Math.PI;
+      j2.rotation.z = -Math.PI * 0.15;
+      const h2 = new THREE.Mesh(handleGeo, goldToolMat);
+      h2.position.set(0.25, 1.4, 0);
+      rightArm.add(j2, h2);
+
+      g.add(leftArm, rightArm);
+      parts.push(leftArm, rightArm);
+    } else if (spec.tool === "kwire") {
+      const wireGeo = addGeo(new THREE.CylinderGeometry(0.055, 0.055, 3.2, 10));
+      const chuckGeo = addGeo(new THREE.CylinderGeometry(0.22, 0.16, 0.85, 14));
+      const runner = new THREE.Group();
+      const shaft = new THREE.Mesh(wireGeo, steelToolMat);
+      shaft.position.y = 1.1;
+      const chuck = new THREE.Mesh(chuckGeo, handleMat);
+      chuck.position.y = 2.65;
+      runner.add(shaft, chuck);
+      g.add(runner);
+      parts.push(runner);
+    } else if (spec.tool === "drill") {
+      const sleeveGeo = addGeo(new THREE.CylinderGeometry(0.2, 0.2, 1.15, 14, 1, true));
+      const bitGeo = addGeo(new THREE.CylinderGeometry(0.075, 0.065, 2.7, 10));
+      const bodyGeo = addGeo(new THREE.CylinderGeometry(0.34, 0.26, 0.9, 16));
+      const sleeve = new THREE.Mesh(sleeveGeo, goldToolMat);
+      sleeve.position.y = 0.65;
+      const bitGroup = new THREE.Group();
+      const bit = new THREE.Mesh(bitGeo, steelToolMat);
+      bit.position.y = 1.25;
+      const chuck = new THREE.Mesh(bodyGeo, handleMat);
+      chuck.position.y = 2.65;
+      bitGroup.add(bit, chuck);
+      g.add(sleeve, bitGroup);
+      parts.push(bitGroup);
+    } else if (spec.tool === "depth-gauge") {
+      const barrelGeo = addGeo(new THREE.CylinderGeometry(0.16, 0.16, 1.7, 12));
+      const probeGeo = addGeo(new THREE.CylinderGeometry(0.04, 0.04, 2.1, 8));
+      const hookGeo = addGeo(new THREE.BoxGeometry(0.22, 0.05, 0.06));
+      const barrel = new THREE.Mesh(barrelGeo, handleMat);
+      barrel.position.y = 1.45;
+      const probeGroup = new THREE.Group();
+      const probe = new THREE.Mesh(probeGeo, steelToolMat);
+      probe.position.y = 0.7;
+      const hook = new THREE.Mesh(hookGeo, goldToolMat);
+      hook.position.set(0.08, -0.35, 0);
+      probeGroup.add(probe, hook);
+      g.add(barrel, probeGroup);
+      parts.push(probeGroup);
+    } else if (spec.tool === "screwdriver") {
+      const shaftGeo = addGeo(new THREE.CylinderGeometry(0.08, 0.065, 2.0, 10));
+      const gripGeo = addGeo(new THREE.CylinderGeometry(0.28, 0.22, 1.1, 14));
+      const collarGeo = addGeo(new THREE.CylinderGeometry(0.2, 0.2, 0.25, 14));
+      const driver = new THREE.Group();
+      const shaft = new THREE.Mesh(shaftGeo, steelToolMat);
+      shaft.position.y = 1.05;
+      const grip = new THREE.Mesh(gripGeo, handleMat);
+      grip.position.y = 2.45;
+      const collar = new THREE.Mesh(collarGeo, goldToolMat);
+      collar.position.y = 1.9;
+      driver.add(shaft, grip, collar);
+      g.add(driver);
+      parts.push(driver);
+    } else if (spec.tool === "caliper") {
+      const stemGeo = addGeo(new THREE.CylinderGeometry(0.08, 0.09, 2.2, 10));
+      const headGeo = addGeo(new THREE.SphereGeometry(0.45, 16, 12));
+      const rasp = new THREE.Group();
+      const stem = new THREE.Mesh(stemGeo, steelToolMat);
+      stem.position.y = 1.35;
+      const head = new THREE.Mesh(headGeo, goldToolMat);
+      head.position.y = 0.15;
+      rasp.add(stem, head);
+      g.add(rasp);
+      parts.push(rasp);
+    } else if (spec.tool === "carm") {
+      const ringGeo = addGeo(new THREE.TorusGeometry(0.64, 0.04, 10, 28));
+      const beamGeo = addGeo(new THREE.CylinderGeometry(0.95, 0.35, 2.4, 24, 1, true));
+      const scan = new THREE.Group();
+      const ring = new THREE.Mesh(ringGeo, glowMat);
+      ring.rotation.x = Math.PI / 2;
+      const beam = new THREE.Mesh(beamGeo, glowMat);
+      beam.position.y = 0.7;
+      scan.add(ring, beam);
+      g.add(scan);
+      parts.push(scan);
+    } else {
+      // "implant": destello de acoplamiento
+      const haloGeo = addGeo(new THREE.TorusGeometry(0.65, 0.06, 10, 28));
+      const halo = new THREE.Mesh(haloGeo, glowMat);
+      halo.rotation.x = Math.PI / 2;
+      g.add(halo);
+      parts.push(halo);
+    }
+
+    toolGroup.add(g);
+    activeToolAnim = {
+      group: g,
+      tool: spec.tool,
+      parts,
+      disposables,
+      startMs: performance.now(),
+      durationMs: 1150,
+    };
+    request();
+  };
+
+  tickers.push(() => {
+    let busy = false;
+    if (beaconGroup.visible) {
+      beaconPhase += 0.08;
+      const s = 1 + 0.16 * Math.sin(beaconPhase);
+      beaconRing.scale.setScalar(s);
+      beaconMat.opacity = 0.62 + 0.32 * Math.cos(beaconPhase);
+      busy = true;
+    }
+    if (activeToolAnim) {
+      const p = Math.min(1, (performance.now() - activeToolAnim.startMs) / activeToolAnim.durationMs);
+      const { tool, parts } = activeToolAnim;
+      if (tool === "clamp" && parts.length === 2) {
+        const angle = (1 - Math.sin(p * Math.PI * 0.5)) * 0.38;
+        parts[0].rotation.z = angle;
+        parts[1].rotation.z = -angle;
+      } else if ((tool === "drill" || tool === "kwire") && parts[0]) {
+        parts[0].position.y = 0.55 * (1 - Math.sin(p * Math.PI));
+        parts[0].rotation.y = p * Math.PI * 10;
+      } else if (tool === "depth-gauge" && parts[0]) {
+        parts[0].position.y = -0.65 * Math.sin(p * Math.PI);
+      } else if (tool === "screwdriver" && parts[0]) {
+        parts[0].rotation.y = p * Math.PI * 6;
+        parts[0].position.y = 0.25 * (1 - p);
+      } else if (tool === "caliper" && parts[0]) {
+        parts[0].position.y = 0.32 * Math.sin(p * Math.PI * 3);
+      } else if ((tool === "carm" || tool === "implant") && parts[0]) {
+        parts[0].scale.setScalar(0.85 + 0.45 * Math.sin(p * Math.PI));
+      }
+      if (p >= 1) {
+        disposeToolAnim();
+      } else {
+        busy = true;
+      }
+    }
+    return busy;
+  });
+
   return {
     scene, entries, boneMat, steelMat,
     toGeometry, material, addEntry, removeEntry, repaintAll, request, cylinderBetween, setView, resetView,
+    setTargetBeacon, setTempWire, playInstrumentAnim,
     /** Registra una función que se llama en cada cuadro; si devuelve true se vuelve a dibujar. */
     addTicker(fn: () => boolean) { tickers.push(fn); },
     setSelected(zone: string | null) { selected = zone; repaintAll(); },
@@ -369,6 +663,8 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
       disposed = true;
       cancelAnimationFrame(raf);
       observer.disconnect();
+      disposeToolAnim();
+      disposeTempWire();
       renderer.domElement.removeEventListener("pointerdown", onDown);
       renderer.domElement.removeEventListener("pointerup", onUp);
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
@@ -395,7 +691,13 @@ export type SceneController = {
   setAutoRotate(on: boolean): void;
   setRenderMode(mode: RenderMode): void;
   setBoneTranslucent(on: boolean): void;
+  setTargetBeacon?(spec: BeaconSpec): void;
+  setTempWire?(spec: TempWireSpec): void;
+  playInstrumentAnim?(spec: ToolAnimSpec): void;
   dispose(): void;
 };
-export type SceneCallbacks = { onSelect(zone: string | null): void };
+export type SceneCallbacks = {
+  onSelect(zone: string | null): void;
+  onBoneTap?(zone: string, point: Vec3): void;
+};
 export type SceneFactory = (THREE: Three, OrbitControls: typeof OrbitControlsType, container: HTMLElement, callbacks: SceneCallbacks) => SceneController;

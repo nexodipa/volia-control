@@ -5768,3 +5768,115 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 }
 
 .atlas-flashcard { background: #fff; border-color: #b9c9c5; }
+
+.atlas-viewer-col { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.atlas-viewer.tool-armed canvas { cursor: crosshair; }
+
+.atlas-tool-pill {
+  position: absolute; left: 10px; top: 52px; z-index: 6;
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(10, 44, 40, .88); color: #d8faf3;
+  border: 1px solid rgba(56, 217, 192, .45); border-radius: 999px;
+  padding: 5px 10px 5px 8px; font-size: .76rem; backdrop-filter: blur(6px);
+}
+.atlas-tool-pill .atlas-pill-ico { width: 18px; height: 18px; color: #38d9c0; flex: none; }
+.atlas-tool-pill button {
+  background: rgba(255, 255, 255, .14); color: #fff; border: 0;
+  border-radius: 999px; padding: 2px 8px; font-size: .72rem; cursor: pointer;
+}
+
+.atlas-tray-wrap {
+  background: #f6f9f8; border: 1px solid #d0dcda; border-radius: 12px;
+  padding: 10px 12px; display: grid; gap: 8px;
+}
+.atlas-tray-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  font-size: .78rem; font-weight: 600; color: #26413e;
+}
+.atlas-tray-clear {
+  background: #e6efed; color: #164e47; border: 1px solid #b5cbc7;
+  border-radius: 999px; padding: 3px 10px; font-size: .72rem; cursor: pointer;
+}
+.atlas-tray {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+}
+@media (max-width: 600px) {
+  .atlas-tray { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.atlas-tool-btn {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 4px;
+  padding: 9px 6px 8px; border-radius: 10px; border: 1px solid #cad7d4;
+  background: #fff; color: #1f3330; cursor: pointer; transition: all .15s ease;
+}
+.atlas-tool-btn:hover:not(:disabled) { border-color: #0b7a6c; background: #eff8f6; }
+.atlas-tool-btn:disabled { opacity: .55; cursor: not-allowed; }
+.atlas-tool-btn.active {
+  background: #0d5e53; color: #fff; border-color: #09453d;
+  box-shadow: 0 3px 10px rgba(13, 94, 83, .25);
+}
+.atlas-tool-btn.expected {
+  border-color: #1fb89e; background: #eefbf8;
+  box-shadow: 0 0 0 2px rgba(56, 217, 192, .25);
+}
+.atlas-tool-ico { width: 26px; height: 26px; }
+.atlas-tool-name { font-size: .72rem; font-weight: 600; line-height: 1.15; text-align: center; }
+.atlas-tool-badge {
+  position: absolute; top: 4px; right: 4px;
+  font-size: .58rem; font-weight: 700; text-transform: uppercase;
+  padding: 1px 5px; border-radius: 999px;
+  background: #149e88; color: #fff;
+}
+.atlas-tool-badge.held { background: #38d9c0; color: #052e28; }
+
+.atlas-tool-info {
+  background: #fff; border: 1px solid #d5e2df; border-radius: 8px;
+  padding: 8px 10px; display: grid; gap: 2px; font-size: .78rem;
+}
+.atlas-tool-info p { margin: 0; color: #2d4441; }
+.atlas-tool-info small { color: var(--muted); font-size: .72rem; }
+
+.atlas-submode-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.atlas-submode-bar button {
+  flex: 1 1 140px; padding: 6px 10px; border-radius: 8px; border: 1px solid #c5d4d1;
+  background: #f5f9f8; color: #1b3633; font-size: .78rem; font-weight: 600; cursor: pointer;
+}
+.atlas-submode-bar button.active { background: #0d5e53; color: #fff; border-color: #09453d; }
+
+.atlas-feedback.ok { background: #ecfbf7; border-color: #65cbb4; color: #0a493e; }
+.atlas-feedback.warn { background: #fff7eb; border-color: #e6b86a; color: #663d00; }
+.atlas-feedback.info { background: #eff6fc; border-color: #8bbce3; color: #153c5e; }
+.atlas-feedback p { margin: 0; font-size: .83rem; font-weight: 500; }
+
+.atlas-readout {
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin-top: 6px; padding: 4px 9px; border-radius: 6px;
+  background: rgba(13, 94, 83, .1); border: 1px solid rgba(13, 94, 83, .22);
+  font-size: .76rem; color: #0b4c43;
+}
+.atlas-readout-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+
+.atlas-surgery-steps {
+  list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px;
+}
+.atlas-surgery-steps li {
+  display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: start;
+  padding: 6px 8px; border-radius: 8px; background: #f6faf9; border: 1px solid #dce7e5;
+}
+.atlas-surgery-steps li strong { display: block; font-size: .8rem; color: #152b29; }
+.atlas-surgery-steps li small { font-size: .72rem; color: var(--muted); }
+.atlas-step-num {
+  width: 24px; height: 24px; border-radius: 999px; display: grid; place-items: center;
+  background: #0d5e53; color: #fff; font-size: .74rem; font-weight: 700;
+}
+.atlas-step-pill {
+  font-size: .74rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  background: #e2f6f2; color: #0b5a4e; border: 1px solid #9bd8cb;
+}
+.atlas-surgery-tool-req {
+  display: grid; grid-template-columns: 32px 1fr; gap: 10px; align-items: start;
+  padding: 8px 10px; margin: 8px 0; border-radius: 8px;
+  background: #f2faf8; border: 1px solid #bdded7;
+}
+.atlas-req-ico { width: 32px; height: 32px; color: #0d5e53; }
+.atlas-surgery-tool-req strong { display: block; font-size: .8rem; color: #0c473f; }
+.atlas-surgery-tool-req small { display: block; margin-top: 2px; font-size: .74rem; color: #2f4d49; }

@@ -27,6 +27,7 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     first: "anterior",
     distance: { min: 8, max: 90 },
     onSelect: callbacks.onSelect,
+    onBoneTap: callbacks.onBoneTap,
   });
   const { scene, boneMat, steelMat, toGeometry, addEntry, removeEntry, request, cylinderBetween } = stage;
   const cyl = (a: Vec3, b: Vec3, r: number, zone: string, base: Vec3, parent: T.Object3D) => { cylinderBetween(a, b, r, zone, base, parent); };
@@ -170,6 +171,9 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     setAutoRotate: stage.setAutoRotate,
     setRenderMode: stage.setRenderMode,
     setBoneTranslucent: stage.setBoneTranslucent,
+    setTargetBeacon: stage.setTargetBeacon,
+    setTempWire: stage.setTempWire,
+    playInstrumentAnim: stage.playInstrumentAnim,
     dispose: stage.dispose,
   };
 };

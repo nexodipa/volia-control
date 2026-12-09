@@ -1,0 +1,56 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { ATLAS_REGIONS } from "../lib/osteo-regions.ts";
+import {
+  SURGICAL_TOOLS,
+  SURGERY_PROCEDURES,
+  procedureForRegion,
+  validateSurgeryProcedures,
+} from "../lib/osteo-surgery-sim.ts";
+
+describe("osteo-surgery-sim", () => {
+  it("define las 8 herramientas quirúrgicas con texto clínico completo", () => {
+    const keys = Object.keys(SURGICAL_TOOLS);
+    assert.equal(keys.length, 8);
+    for (const k of keys) {
+      const tool = SURGICAL_TOOLS[k];
+      assert.ok(tool.name.length > 5, `Falta nombre en ${k}`);
+      assert.ok(tool.shortName.length > 1, `Falta nombre corto en ${k}`);
+      assert.ok(tool.role.length > 10, `Falta rol en ${k}`);
+      assert.ok(tool.tip.length > 10, `Falta consejo en ${k}`);
+    }
+  });
+
+  it("cubre las 8 regiones anatómicas con 6 pasos válidos cada una", () => {
+    assert.equal(SURGERY_PROCEDURES.length, ATLAS_REGIONS.length);
+    const errors = validateSurgeryProcedures(SURGERY_PROCEDURES, ATLAS_REGIONS);
+    assert.deepEqual(errors, []);
+  });
+
+  it("resuelve procedureForRegion y rechaza regiones desconocidas", () => {
+    for (const reg of ATLAS_REGIONS) {
+      const proc = procedureForRegion(reg.sceneId);
+      assert.equal(proc.regionId, reg.sceneId);
+      assert.equal(proc.steps.length, 6);
+    }
+    assert.throws(() => procedureForRegion("unknown"));
+  });
+
+  it("todos los códigos HECAM referenciados existen en hecam-2026.json", () => {
+    const raw = fs.readFileSync(
+      path.join(import.meta.dirname, "..", "public", "data", "hecam-2026.json"),
+      "utf8",
+    );
+    const data = JSON.parse(raw);
+    const codes = new Set(data.items.map((item) => item.c));
+    for (const proc of SURGERY_PROCEDURES) {
+      for (const step of proc.steps) {
+        if (step.hecamCode) {
+          assert.ok(codes.has(step.hecamCode), `Código HECAM ${step.hecamCode} no encontrado (${proc.regionId})`);
+        }
+      }
+    }
+  });
+});
