@@ -9,8 +9,8 @@ import {
   type FamilyId, type Material, type Region,
 } from "../lib/osteo-catalog";
 import { OSTEO_LABS, labsForRegion, type OsteoLabCase } from "../lib/osteo-labs";
-import { DIAMETER_GUIDE, PLATE_FUNCTIONS, SCREW_TYPES, STABILITY_CONCEPTS } from "../lib/osteo-principles";
-import { VOLIA_PORTFOLIO_LINES } from "../lib/volia-portfolio-guide";
+import { DIAMETER_GUIDE, PLATE_FUNCTIONS, SCREW_TYPES, STABILITY_CONCEPTS, TRAINING_FLASHCARDS } from "../lib/osteo-principles";
+import type { VoliaPortfolioLine } from "../lib/volia-portfolio-guide";
 import OsteoDiagram from "./OsteoDiagrams";
 import type { RenderMode, SceneController, SceneFactory } from "./osteo-engine";
 
@@ -37,6 +37,7 @@ const SCENES: Record<SceneId, () => Promise<{ createScene: SceneFactory }>> = {
   clavicle: () => import("./osteo-scene-clavicle"),
   ankle: () => import("./osteo-scene-ankle"),
   hand: () => import("./osteo-scene-hand"),
+  hip: () => import("./osteo-scene-hip"),
 };
 const PAGE = 40;
 const PROGRESS_KEY = "volia-osteo-learning-progress-v1";
@@ -83,6 +84,11 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const [shown, setShown] = useState<Set<string>>(new Set());
   const [renderMode, setRenderMode] = useState<RenderMode>("anatomico");
   const [boneTranslucent, setBoneTranslucent] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [portfolioLines, setPortfolioLines] = useState<VoliaPortfolioLine[] | null>(null);
+  const [cardIndex, setCardIndex] = useState(0);
+  const [cardFlipped, setCardFlipped] = useState(false);
 
   // Estado del Simulador / Labs guiados.
   const [activeLabId, setActiveLabId] = useState<string | null>(null);
@@ -162,6 +168,7 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
         scene.current = controller;
         controller.setRenderMode(renderMode);
         controller.setBoneTranslucent(boneTranslucent);
+        controller.setAutoRotate(autoRotate);
         const pending = pendingSceneSync.current;
         if (pending) {
           controller.setFracture(pending.fractureId);
@@ -182,6 +189,17 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   useEffect(() => { scene.current?.setSelected(zone); }, [zone, status]);
   useEffect(() => { scene.current?.setRenderMode(renderMode); }, [renderMode, status]);
   useEffect(() => { scene.current?.setBoneTranslucent(boneTranslucent); }, [boneTranslucent, status]);
+  useEffect(() => { scene.current?.setAutoRotate(autoRotate); }, [autoRotate, status]);
+
+  // Portafolio Volia (85 KB de sistemas) se carga solo al abrir la pestaña Volia.
+  useEffect(() => {
+    if (tab !== "portafolio" || portfolioLines) return;
+    let alive = true;
+    import("../lib/volia-portfolio-guide")
+      .then((m) => { if (alive) setPortfolioLines(m.VOLIA_PORTFOLIO_LINES); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [tab, portfolioLines]);
 
   // Los precios se cargan solo cuando se abre implantes o catálogo.
   useEffect(() => {
@@ -333,8 +351,13 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
       </div>
 
       <div className="atlas-stage">
-        <div className="atlas-viewer">
+        <div className={`atlas-viewer ${fullscreen ? "fullscreen" : ""}`}>
           <div className="atlas-canvas" ref={holder} aria-label={reg.modelLabel} role="img" />
+          {renderMode === "fluoroscopia" && status === "ready" && (
+            <div className="atlas-carm-overlay" aria-hidden="true">
+              <span>ARCO EN C · FLUOROSCOPIA</span>
+            </div>
+          )}
           {status === "loading" && <div className="atlas-overlay">Cargando el modelo 3D…</div>}
           {status === "error" && <div className="atlas-overlay">Este dispositivo no pudo mostrar el modelo 3D. El simulador teórico, el portafolio y las lecciones siguen disponibles.</div>}
 
@@ -361,8 +384,26 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
             >
               Hueso translúcido
             </button>
+            <button
+              type="button"
+              className={autoRotate ? "active" : ""}
+              aria-pressed={autoRotate}
+              onClick={() => setAutoRotate((v) => !v)}
+              title="Rotación continua 360°"
+            >
+              {autoRotate ? "Giro: ON" : "Girar 360°"}
+            </button>
             <button type="button" onClick={() => scene.current?.resetView()} title="Centrar cámara en la vista actual">
               Centrar
+            </button>
+            <button
+              type="button"
+              className={fullscreen ? "active" : ""}
+              aria-pressed={fullscreen}
+              onClick={() => setFullscreen((v) => !v)}
+              title="Ampliar visor 3D a pantalla completa"
+            >
+              {fullscreen ? "Salir" : "Ampliar"}
             </button>
           </div>
 
@@ -748,6 +789,38 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
 
           {tab === "principios" && (
             <div className="atlas-body">
+              <article className="atlas-card atlas-flashcard">
+                <div className="atlas-card-head">
+                  <span className="atlas-diff">{TRAINING_FLASHCARDS[cardIndex].tag}</span>
+                  <small>Tarjeta {cardIndex + 1} de {TRAINING_FLASHCARDS.length}</small>
+                </div>
+                <h3>{TRAINING_FLASHCARDS[cardIndex].q}</h3>
+                {cardFlipped && <p className="atlas-why">{TRAINING_FLASHCARDS[cardIndex].a}</p>}
+                <div className="atlas-actions">
+                  <button type="button" className="active" onClick={() => setCardFlipped((f) => !f)}>
+                    {cardFlipped ? "Ocultar respuesta" : "Ver respuesta"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCardFlipped(false);
+                      setCardIndex((i) => (i - 1 + TRAINING_FLASHCARDS.length) % TRAINING_FLASHCARDS.length);
+                    }}
+                  >
+                    Anterior
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCardFlipped(false);
+                      setCardIndex((i) => (i + 1) % TRAINING_FLASHCARDS.length);
+                    }}
+                  >
+                    Siguiente
+                  </button>
+                </div>
+              </article>
+
               <article className="atlas-card">
                 <h3>Principios AO, biomecánica e instrumental Volia</h3>
                 <p>Guía transversal válida para cualquier hueso: cómo funciona la estabilidad, qué hace cada placa o tornillo y qué broca e instrumental corresponde a cada diámetro.</p>
@@ -819,7 +892,8 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                 <h3>Todo lo que hace Volia S.A.S.</h3>
                 <p>Líneas de traumatología, ortopedia, artroplastia de cadera y soporte técnico-regulatorio conectadas con el simulador 3D y las referencias del HECAM.</p>
               </article>
-              {VOLIA_PORTFOLIO_LINES.map((line) => (
+              {!portfolioLines && <p className="atlas-note">Cargando el portafolio completo de Volia…</p>}
+              {(portfolioLines ?? []).map((line) => (
                 <article className="atlas-card atlas-portfolio-card" key={line.id}>
                   <div className="atlas-portfolio-media">
                     {/* eslint-disable-next-line @next/next/no-img-element -- compatible con Next.js y build estático Vite */}

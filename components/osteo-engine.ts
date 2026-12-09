@@ -42,7 +42,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const first = opts.views[opts.first];
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "low-power" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1.75 : 2));
   renderer.setSize(width(), height());
   renderer.setClearColor(COLORS.background, 1);
   renderer.domElement.style.display = "block";
@@ -67,6 +67,8 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.dampingFactor = 0.12;
+  controls.autoRotate = false;
+  controls.autoRotateSpeed = 1.6;
   controls.target.set(...first.target);
   controls.minDistance = opts.distance?.min ?? 8;
   controls.maxDistance = opts.distance?.max ?? 70;
@@ -197,8 +199,12 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     if (moved > 5) return;
     opts.onSelect(pick(ev.clientX, ev.clientY));
   };
+  const onContextLost = (ev: Event) => { ev.preventDefault(); };
+  const onContextRestored = () => { request(); };
   renderer.domElement.addEventListener("pointerdown", onDown);
   renderer.domElement.addEventListener("pointerup", onUp);
+  renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+  renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
   controls.addEventListener("change", request);
 
   // ---------- vistas con transición ----------
@@ -232,6 +238,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
       request();
     }
     const moving = controls.update();
+    if (controls.autoRotate && !tween) request();
     if (dirty || moving) {
       renderer.render(scene, camera);
       dirty = false;
@@ -253,6 +260,11 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     /** Registra una función que se llama en cada cuadro; si devuelve true se vuelve a dibujar. */
     addTicker(fn: () => boolean) { tickers.push(fn); },
     setSelected(zone: string | null) { selected = zone; repaintAll(); },
+    setAutoRotate(on: boolean) {
+      if (controls.autoRotate === on) return;
+      controls.autoRotate = on;
+      request();
+    },
     setRenderMode(mode: RenderMode) {
       if (renderMode === mode) return;
       renderMode = mode;
@@ -277,6 +289,8 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
       observer.disconnect();
       renderer.domElement.removeEventListener("pointerdown", onDown);
       renderer.domElement.removeEventListener("pointerup", onUp);
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+      renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       controls.dispose();
       owned.forEach((o) => o.dispose());
       renderer.dispose();
@@ -296,6 +310,7 @@ export type SceneController = {
   setSelected(zone: string | null): void;
   setView(view: string): void;
   resetView(): void;
+  setAutoRotate(on: boolean): void;
   setRenderMode(mode: RenderMode): void;
   setBoneTranslucent(on: boolean): void;
   dispose(): void;

@@ -5739,5 +5739,32 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 .atlas-portfolio-info { padding: 12px 14px; display: grid; gap: 8px; }
 
 @media (max-width: 900px) {
-  .atlas-hero { grid-template-columns: 1fr; }
+  .atlas-hero { grid-template-columns: 1fr; padding: 12px 14px; }
+  .atlas-hero-media { display: none; }
 }
+
+.atlas-viewer.fullscreen {
+  position: fixed; inset: 0; z-index: 60; border-radius: 0; border: 0;
+  padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom);
+}
+.atlas-viewer.fullscreen .atlas-canvas { height: 100%; min-height: 100%; }
+.atlas-viewer.fullscreen .atlas-views { top: calc(10px + env(safe-area-inset-top)); }
+.atlas-viewer.fullscreen .atlas-reduction-bar { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.atlas-viewer.fullscreen .atlas-hint { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.atlas-viewer.fullscreen .atlas-hint.above-bar { bottom: calc(60px + env(safe-area-inset-bottom)); }
+
+.atlas-carm-overlay {
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(circle at center, transparent 48%, rgba(4, 10, 14, .58) 76%),
+    linear-gradient(to right, transparent calc(50% - .5px), rgba(92, 225, 230, .14) 50%, transparent calc(50% + .5px)),
+    linear-gradient(to bottom, transparent calc(50% - .5px), rgba(92, 225, 230, .14) 50%, transparent calc(50% + .5px));
+}
+.atlas-carm-overlay span {
+  position: absolute; right: 12px; bottom: 12px;
+  font-size: .68rem; font-weight: 700; letter-spacing: .08em;
+  color: rgba(137, 224, 234, .75); background: rgba(5, 9, 13, .65);
+  padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(92, 225, 230, .22);
+}
+
+.atlas-flashcard { background: #fff; border-color: #b9c9c5; }

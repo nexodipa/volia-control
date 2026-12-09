@@ -5,14 +5,18 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.res.AssetManager;
 import android.graphics.Color;
+import android.graphics.Insets;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,7 +27,7 @@ import java.util.Map;
 
 /**
  * Visor nativo offline para Volia Labs · Atlas y Simulador de Osteosíntesis.
- * Sirve la compilación estática desde assets/www bajo https://localhost/ para habilitar módulos ES y WebGL.
+ * Sirve la compilación estática desde assets/www bajo https://localhost/ con soporte edge-to-edge en Android 15.
  */
 public class MainActivity extends Activity {
     private static final String APP_HOST = "localhost";
@@ -37,9 +41,30 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(Color.parseColor("#102d29"));
         getWindow().setNavigationBarColor(Color.parseColor("#102d29"));
 
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.parseColor("#102d29"));
+
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#f6f8f7"));
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return WindowInsets.CONSUMED;
+            }
+            @SuppressWarnings("deprecation")
+            int left = insets.getSystemWindowInsetLeft();
+            @SuppressWarnings("deprecation")
+            int top = insets.getSystemWindowInsetTop();
+            @SuppressWarnings("deprecation")
+            int right = insets.getSystemWindowInsetRight();
+            @SuppressWarnings("deprecation")
+            int bottom = insets.getSystemWindowInsetBottom();
+            v.setPadding(left, top, right, bottom);
+            return insets;
+        });
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -97,7 +122,11 @@ public class MainActivity extends Activity {
             }
         });
 
-        setContentView(webView);
+        root.addView(webView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+        ));
+        setContentView(root);
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState);
         } else {

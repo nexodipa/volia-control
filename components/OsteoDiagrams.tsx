@@ -161,26 +161,46 @@ export default function OsteoDiagram({ regionId }: { regionId: string }) {
     );
   }
 
+  if (regionId === "hand") {
+    return (
+      <figure className="atlas-diagram">
+        <svg viewBox="0 0 360 155" role="img" aria-label="Esquema de mano: 5.º metacarpiano, ángulo del boxeador y control rotacional">
+          <rect width="360" height="155" rx="10" fill="#0d171a" />
+          <text x="16" y="20" fill="#89b8c7" fontSize="10" fontWeight="700">Mano · 5.º Metacarpiano y miniplacas 1,5–2,7 mm</text>
+          <rect x="52" y="56" width="16" height="72" rx="6" fill="#d9ceba" fillOpacity="0.82" />
+          <rect x="82" y="58" width="16" height="70" rx="6" fill="#e9e0cf" fillOpacity="0.88" />
+          <rect x="84" y="28" width="12" height="24" rx="5" fill="#d9ceba" fillOpacity="0.82" />
+          <path d="M84,65 L96,65 M90,65 L90,104" stroke="#f0c46c" strokeWidth="4.2" strokeLinecap="round" />
+          <line x1="90" y1="28" x2="54" y2="128" stroke="#5ce1e6" strokeWidth="1.2" strokeDasharray="3 3" />
+          <text x="132" y="52" fill="#ff8f9a" fontSize="9" fontWeight="700">Malrotación tolerada: 0° (cero tijera)</text>
+          <text x="132" y="70" fill="#d9dfe2" fontSize="8.5">Cuello 5.º MC: hasta ~30°–40° sin rotación</text>
+          <text x="132" y="88" fill="#d9dfe2" fontSize="8.5">Cuello 2.º–3.º MC: &lt; 10°–15°</text>
+          <text x="132" y="106" fill="#f0c46c" fontSize="8.5">1,5 mm falanges · 2,0 mm MC · 2,4/2,7 mm pie</text>
+          <text x="132" y="124" fill="#5ce1e6" fontSize="8.5">Todos los dedos convergen al escafoides</text>
+        </svg>
+        <figcaption>Antes de bloquear una miniplaca, flexionar el dedo para comprobar que no cruza sobre el vecino (cero malrotación).</figcaption>
+      </figure>
+    );
+  }
+
   return (
     <figure className="atlas-diagram">
-      <svg viewBox="0 0 360 155" role="img" aria-label="Esquema de mano: 5.º metacarpiano, ángulo del boxeador y control rotacional">
+      <svg viewBox="0 0 360 155" role="img" aria-label="Esquema de artroplastia de cadera: zona segura de Lewinnek 40°/15° y cuadrante posterosuperior">
         <rect width="360" height="155" rx="10" fill="#0d171a" />
-        <text x="16" y="20" fill="#89b8c7" fontSize="10" fontWeight="700">Mano · 5.º Metacarpiano y miniplacas 1,5–2,7 mm</text>
-        {/* 4th MC & 5th MC dorsal view */}
-        <rect x="52" y="56" width="16" height="72" rx="6" fill="#d9ceba" fillOpacity="0.82" />
-        <rect x="82" y="58" width="16" height="70" rx="6" fill="#e9e0cf" fillOpacity="0.88" />
-        <rect x="84" y="28" width="12" height="24" rx="5" fill="#d9ceba" fillOpacity="0.82" />
-        {/* Miniplate T */}
-        <path d="M84,65 L96,65 M90,65 L90,104" stroke="#f0c46c" strokeWidth="4.2" strokeLinecap="round" />
-        {/* Convergence arrow */}
-        <line x1="90" y1="28" x2="54" y2="128" stroke="#5ce1e6" strokeWidth="1.2" strokeDasharray="3 3" />
-        <text x="132" y="52" fill="#ff8f9a" fontSize="9" fontWeight="700">Malrotación tolerada: 0° (cero tijera)</text>
-        <text x="132" y="70" fill="#d9dfe2" fontSize="8.5">Cuello 5.º MC: hasta ~30°–40° sin rotación</text>
-        <text x="132" y="88" fill="#d9dfe2" fontSize="8.5">Cuello 2.º–3.º MC: &lt; 10°–15°</text>
-        <text x="132" y="106" fill="#f0c46c" fontSize="8.5">1,5 mm falanges · 2,0 mm MC · 2,4/2,7 mm pie</text>
-        <text x="132" y="124" fill="#5ce1e6" fontSize="8.5">Todos los dedos convergen al escafoides</text>
+        <text x="16" y="20" fill="#89b8c7" fontSize="10" fontWeight="700">Artroplastia de cadera · Zona segura y cuadrantes</text>
+        {/* Acetabular cup & screws */}
+        <path d="M58,52 A32,32 0 0 1 116,74" fill="none" stroke="#f0c46c" strokeWidth="6" strokeLinecap="round" />
+        <circle cx="88" cy="76" r="14" fill="#c8d6df" fillOpacity="0.9" />
+        <path d="M84,84 L74,104 L68,136" fill="none" stroke="#c8d6df" strokeWidth="8" strokeLinecap="round" />
+        <line x1="94" y1="54" x2="108" y2="34" stroke="#7ec8f2" strokeWidth="2.5" />
+        <line x1="48" y1="76" x2="128" y2="76" stroke="#53727d" strokeDasharray="3 3" strokeWidth="1" />
+        <text x="145" y="48" fill="#5ce1e6" fontSize="9" fontWeight="700">Inclinación copa: 40° ± 10° · Anteversión: 15° ± 10°</text>
+        <text x="145" y="66" fill="#7ec8f2" fontSize="8.5">Tornillos 6,5 mm: solo cuadrante posterosuperior</text>
+        <text x="145" y="84" fill="#d9dfe2" fontSize="8.5">Bipolar Volia: 38–54 mm ext. / 22 o 28 mm int.</text>
+        <text x="145" y="102" fill="#f0c46c" fontSize="8.5">Cuellos modulares: S, M, L, XL (offset y longitud)</text>
+        <text x="145" y="120" fill="#ff8f9a" fontSize="8.5">Evitar cuadrantes anteriores (vasos ilíacos)</text>
       </svg>
-      <figcaption>Antes de bloquear una miniplaca, flexionar el dedo para comprobar que no cruza sobre el vecino (cero malrotación).</figcaption>
+      <figcaption>La orientación acetabular (Lewinnek) y el uso exclusivo del cuadrante posterosuperior para tornillos 6,5 mm previenen luxación y lesión vascular.</figcaption>
     </figure>
   );
 }

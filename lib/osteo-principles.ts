@@ -32,6 +32,13 @@ export type DiameterGuideRow = {
   compatibilityRule: string;
 };
 
+export type TrainingFlashcard = {
+  id: string;
+  tag: string;
+  q: string;
+  a: string;
+};
+
 export const STABILITY_CONCEPTS: StabilityComparison[] = [
   {
     id: "absoluta",
@@ -153,5 +160,80 @@ export const DIAMETER_GUIDE: DiameterGuideRow[] = [
     anatomy: "Acetábulo, cabeza femoral, meseta tibial y tornillo cefálico.",
     typicalPlates: "Tornillos de esponjosa 6,5 mm (prótesis/fijación) y espirales/tornillos cefalomedulares.",
     compatibilityRule: "Confirmar paso canulado o sólido y longitud exacta de rosca.",
+  },
+];
+
+export const TRAINING_FLASHCARDS: TrainingFlashcard[] = [
+  {
+    id: "fc-1",
+    tag: "Radio distal",
+    q: "¿Por qué no debe pasar la placa volar más allá de la línea divisoria (watershed line)?",
+    a: "Porque entra en contacto directo con el tendón flexor largo del pulgar (FPL), con riesgo de tendinitis o rotura.",
+  },
+  {
+    id: "fc-2",
+    tag: "Radio distal",
+    q: "¿Qué tendón dorsal se irrita si un tornillo distal sobresale junto al tubérculo de Lister?",
+    a: "El extensor largo del pulgar (EPL). Se verifica con proyección tangencial dorsal.",
+  },
+  {
+    id: "fc-3",
+    tag: "Fémur 31A",
+    q: "¿Qué valor máximo de TAD (Tip-Apex Distance) se busca para evitar el cut-out del tornillo cefálico?",
+    a: "Menor a 25 mm sumando AP + lateral, ubicando el tornillo centro-inferior en la cabeza femoral.",
+  },
+  {
+    id: "fc-4",
+    tag: "Fémur 31A",
+    q: "¿Qué fractura trocantérica contraindica placa lateral simple y exige clavo cefalomedular?",
+    a: "La fractura de oblicuidad invertida (31A3) y cualquier caso con pared lateral incompetente (< 20,5 mm).",
+  },
+  {
+    id: "fc-5",
+    tag: "Húmero proximal",
+    q: "¿Cuál es la distancia segura de la placa tipo PHILOS respecto al vértice del troquíter?",
+    a: "5 a 8 mm distal al vértice del troquíter, evitando pinzamiento subacromial al elevar el brazo.",
+  },
+  {
+    id: "fc-6",
+    tag: "Húmero proximal",
+    q: "¿Qué tornillo de la placa PHILOS previene el colapso en varo cuando el calcar está conminuto?",
+    a: "El tornillo oblicuo ascendente de soporte del calcar medial en el cuadrante inferomedial de la cabeza.",
+  },
+  {
+    id: "fc-7",
+    tag: "Clavícula",
+    q: "¿Qué estructuras vitales están justo debajo de la cortical inferior del tercio medio clavicular?",
+    a: "La vena y arteria subclavias y los troncos del plexo braquial (además del ápex pleural).",
+  },
+  {
+    id: "fc-8",
+    tag: "Tobillo",
+    q: "¿En qué ángulo se coloca un tornillo transsindesmal desde el peroné hacia la tibia?",
+    a: "A ~2 cm proximal al plafón, inclinado 25°–30° de posterior-lateral hacia anterior-medial, sin sobrecomprimir.",
+  },
+  {
+    id: "fc-9",
+    tag: "Mano",
+    q: "¿Cuántos grados de malrotación son aceptables en una fractura de metacarpiano?",
+    a: "0° (cero). Incluso 5° producen dedo en tijera al cerrar el puño; todos los dedos deben apuntar al escafoides.",
+  },
+  {
+    id: "fc-10",
+    tag: "Cadera · Prótesis",
+    q: "¿Cuál es la zona segura de Lewinnek para orientar la copa acetabular?",
+    a: "40° ± 10° de inclinación y 15° ± 10° de anteversión; los tornillos 6,5 mm van solo en el cuadrante posterosuperior.",
+  },
+  {
+    id: "fc-11",
+    tag: "Instrumental Volia",
+    q: "¿Qué brocas corresponden aproximadamente a sistemas de 1,5 / 2,0 / 3,5 mm?",
+    a: "1,5 mm → broca ~1,1 mm · 2,0 mm → broca ~1,5 mm · 3,5 mm → broca ~2,5–2,8 mm. Nunca mezclar cajas.",
+  },
+  {
+    id: "fc-12",
+    tag: "Pliegos HECAM",
+    q: "¿Qué dato NUNCA se puede asumir en un pliego del HECAM si el texto no lo especifica?",
+    a: "El material (titanio vs acero quirúrgico), el lado (der./izq.), si incluye tornillería o si es ángulo variable.",
   },
 ];

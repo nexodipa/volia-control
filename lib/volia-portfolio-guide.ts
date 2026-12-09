@@ -147,7 +147,7 @@ export const VOLIA_PORTFOLIO_LINES: VoliaPortfolioLine[] = [
       "Verificar tallas de prueba, diámetro de cabeza (22 / 28 mm interno; 38–54 mm externo) y cuello (S, M, L, XL).",
       "Confirmar si requiere cemento óseo con antibiótico y restrictor de cemento.",
     ],
-    regionLink: "femur",
+    regionLink: "hip",
     catalogFamily: "protesis",
   },
   {

@@ -9,6 +9,7 @@ import { ANKLE_REGION } from "./osteo-ankle.ts";
 import { CLAVICLE_REGION } from "./osteo-clavicle.ts";
 import { FEMUR_REGION } from "./osteo-femur.ts";
 import { HAND_REGION } from "./osteo-hand.ts";
+import { HIP_REGION } from "./osteo-hip.ts";
 import { HUMERUS_REGION } from "./osteo-humerus.ts";
 import { TIBIA_REGION } from "./osteo-tibia.ts";
 
@@ -54,6 +55,7 @@ export const ATLAS_REGIONS: RegionContent[] = [
   CLAVICLE_REGION,
   ANKLE_REGION,
   HAND_REGION,
+  HIP_REGION,
 ];
 
 export function atlasRegion(id: string): RegionContent {

@@ -1,7 +1,7 @@
 // Permite instalar el Atlas y abrirlo sin conexión después de la primera visita.
 // Páginas y datos: primero la red (para que una versión nueva se vea enseguida) y, sin red, la copia guardada.
 // Archivos con huella en el nombre (js, css, fuentes, imágenes): primero la copia guardada.
-const CACHE = "volia-atlas-v1";
+const CACHE = "volia-atlas-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

@@ -1,0 +1,322 @@
+// Contenido de la región «Cadera · Artroplastia y Prótesis» de Volia Labs: hemiartroplastia bipolar,
+// prótesis total no cementada y prótesis cementada autobloqueante, conectada a FICHAS_BASE y HECAM 2026.
+import type { RegionContent } from "./osteo-region.ts";
+
+export const HIP_REGION: RegionContent = {
+  id: "hip",
+  label: "Cadera · Prótesis",
+  sceneId: "hip",
+  intro: "Articulación de la cadera derecha: toque el acetábulo, cuello, calcar o un componente protésico para explorar hemiartroplastia y prótesis total Volia.",
+  modelLabel: "Modelo 3D de artroplastia de cadera derecha",
+  views: [
+    { id: "anterior", label: "Anterior" },
+    { id: "posterior", label: "Posterior" },
+    { id: "lateral", label: "Lateral" },
+    { id: "acetabulo", label: "Acetábulo" },
+    { id: "medial", label: "Medial" },
+  ],
+  firstView: "anterior",
+  partButtons: [
+    "hip-acetabulum",
+    "hip-head",
+    "hip-neck",
+    "hip-calcar",
+    "hip-trochanter",
+    "hip-canal",
+  ],
+  zoneView: {
+    "hip-acetabulum": "acetabulo",
+    "hip-head": "anterior",
+    "hip-neck": "anterior",
+    "hip-calcar": "medial",
+    "hip-trochanter": "lateral",
+    "hip-canal": "anterior",
+    bipolar: "anterior",
+    "tha-uncemented": "acetabulo",
+    "tha-cemented": "anterior",
+  },
+  zones: {
+    "hip-acetabulum": {
+      id: "hip-acetabulum",
+      name: "Acetábulo (cavidad cotiloidea)",
+      summary: "Cavidad hemisférica de la pelvis orientada a ~40° de inclinación lateral y ~15° de anteversión (zona segura de Lewinnek).",
+      points: [
+        "En hemiartroplastia bipolar el cartílago acetabular nativo se conserva y recibe la copa bipolar externa (38 a 54 mm).",
+        "En prótesis total de cadera se fresa el acetábulo para implantar una copa metálica porosa (no cementada) o un cótilo de polietileno cementado.",
+      ],
+      watch: "Una copa colocada demasiado vertical (> 50°) o retrovertida aumenta drásticamente el riesgo de luxación protésica.",
+      implant: "tha-uncemented",
+    },
+    "hip-head": {
+      id: "hip-head",
+      name: "Cabeza femoral (intracapsular)",
+      summary: "Esfera vascularizada principalmente por vasos retinaculares ascendentes; las fracturas intracapsulares desplazadas tienen alto riesgo de necrosis avascular.",
+      points: [
+        "En adultos mayores con fractura subcapital o transcervical desplazada (31B Garden III–IV), sustituir la cabeza evita necrosis y pseudoartrosis.",
+      ],
+      watch: "Medir siempre el diámetro real de la cabeza extraída con calibrador para elegir la talla exacta de copa bipolar (38–54 mm).",
+      implant: "bipolar",
+    },
+    "hip-neck": {
+      id: "hip-neck",
+      name: "Cuello femoral (osteotomía y offset)",
+      summary: "Durante la artroplastia se realiza la osteotomía cervical para alojar el vástago y reproducir la longitud y el offset del paciente.",
+      points: [
+        "El ajuste del cuello modular (tallas S, M, L, XL en fichas Volia) compensa la tensión glútea y la longitud del miembro.",
+      ],
+      watch: "Un offset insuficiente deja los abductores flojos y favorece la luxación.",
+      implant: "bipolar",
+    },
+    "hip-calcar": {
+      id: "hip-calcar",
+      name: "Calcar femoral (apoyo del collar)",
+      summary: "Cortical densa inferomedial sobre la que descansa el collar de apoyo de los vástagos cementados.",
+      points: [
+        "El vástago autobloqueante cementado y el vástago largo con collar de Volia transfieren cargas axiales directamente sobre el calcar.",
+      ],
+      watch: "Dejar cemento interpuesto o una osteotomía irregular impide el asiento limpio del collar.",
+      implant: "tha-cemented",
+    },
+    "hip-trochanter": {
+      id: "hip-trochanter",
+      name: "Trocánter mayor y abductores",
+      summary: "Referencia de altura: la punta del trocánter mayor suele alinearse con el centro de rotación de la cabeza femoral.",
+      points: [
+        "Sirve de referencia intraoperatoria para evitar alargamientos o acortamientos de la extremidad.",
+      ],
+      watch: "Durante el raspado femoral hay que entrar suficientemente lateral para no colocar el vástago en varo.",
+    },
+    "hip-canal": {
+      id: "hip-canal",
+      name: "Canal medular femoral",
+      summary: "Cavidad endóstica que aloja el vástago femoral cementado o no cementado.",
+      points: [
+        "En prótesis cementadas se usa un restrictor de cemento distal y presurización con cemento acrílico (a menudo con antibiótico).",
+        "En prótesis no cementadas el vástago con recubrimiento poroso logra fijación primaria por press-fit y secundaria por osteointegración.",
+      ],
+      watch: "En canal osteoporótico ancho (Dorr C) una talla no cementada forzada puede causar fractura periprotésica intraoperatoria.",
+      implant: "tha-uncemented",
+    },
+    bipolar: {
+      id: "bipolar",
+      name: "Hemiartroplastia bipolar (cabeza bipolar + vástago cementado)",
+      summary: "Doble articulación: cabeza interna de 22 o 28 mm articulada dentro de una copa bipolar externa de 38 a 54 mm.",
+      points: [
+        "Corresponde directamente a las fichas base de Volia («Cabeza bipolar» y «Vástago largo cementado con collar»).",
+        "Reduce el desgaste del acetábulo nativo frente a las prótesis unipolares rígidas antiguas.",
+      ],
+      watch: "Comprobar pruebas de estabilidad antes de cementar el vástago definitivo.",
+      implant: "bipolar",
+    },
+    "tha-uncemented": {
+      id: "tha-uncemented",
+      name: "Prótesis total no cementada (copa + inserto + vástago + tornillos 6,5 mm)",
+      summary: "Reemplazo completo acetabular y femoral por ajuste a presión (press-fit) e integración biológica.",
+      points: [
+        "Integra acetábulo de 3 orificios, tornillos de esponjosa 6,5 mm en el cuadrante posterosuperior, inserto UHMWPE y cabeza modular.",
+      ],
+      watch: "Nunca colocar tornillos acetabulares en el cuadrante anterosuperior ni anteroinferior (riesgo de vasos ilíacos externos y obturadores).",
+      implant: "tha-uncemented",
+    },
+    "tha-cemented": {
+      id: "tha-cemented",
+      name: "Prótesis total cementada (vástago autobloqueante + cótilo con ceja)",
+      summary: "Fijación inmediata mediante cemento óseo acrílico tanto en el fémur como en el cótilo acetabular.",
+      points: [
+        "Corresponde a las fichas «Vástago autobloqueante cementado con soporte en calcar» y «Cótilo de polietileno entrecruzado con ceja antiluxante».",
+      ],
+      watch: "Orientar la ceja antiluxante hacia el cuadrante de mayor riesgo de inestabilidad (habitualmente posterosuperior en abordaje posterior).",
+      implant: "tha-cemented",
+    },
+  },
+  implants: {
+    bipolar: {
+      id: "bipolar",
+      name: "Hemiartroplastia bipolar (cabeza bipolar + vástago)",
+      tagline: "Sustitución cefálica rápida y estable para fracturas intracapsulares de cadera en adulto mayor.",
+      indications: [
+        "Fracturas desplazadas de cuello femoral (31B1 / 31B2 Garden III–IV) en adultos mayores con acetábulo sano.",
+        "Necrosis avascular aislada de la cabeza femoral o fallo de osteosíntesis previa sin artrosis acetabular.",
+      ],
+      technique: [
+        "Extraer la cabeza femoral fracturada y medir su diámetro exacto con calibrador (38 a 54 mm).",
+        "Preparar el canal femoral, colocar restrictor de cemento y cementar el vástago con collar apoyado en el calcar.",
+        "Ensamblar cabeza modular (22 o 28 mm, cuello S/M/L/XL) con la copa bipolar cromo-cobalto y reducir en el acetábulo.",
+      ],
+      complications: [
+        "Luxación protésica o erosión progresiva del cartílago acetabular a largo plazo.",
+        "Síndrome de implantación de cemento óseo o fractura periprotésica.",
+      ],
+      hecam: [
+        { code: "09-0370", role: "Prótesis de cadera bipolar con vástago largo cementado" },
+        { code: "09-0396", role: "Prótesis parcial de cadera (referencia unipolar)" },
+      ],
+    },
+    "tha-uncemented": {
+      id: "tha-uncemented",
+      name: "Prótesis total de cadera no cementada",
+      tagline: "Copa acetabular porosa con tornillos 6,5 mm, inserto de polietileno y vástago con recubrimiento.",
+      indications: [
+        "Artrosis primaria o secundaria avanzada de cadera en pacientes activos con buena calidad ósea.",
+        "Fracturas del cuello femoral en pacientes jóvenes/activos o con daño acetabular previo.",
+      ],
+      technique: [
+        "Fresar progresivamente el acetábulo hasta lecho óseo sangrante subcondral.",
+        "Impactar copa porosa (~40° inclinación, ~15° anteversión); asegurar en cuadrante posterosuperior con tornillos 6,5 mm.",
+        "Colocar inserto de polietileno (o cerámica), raspar fémur hasta press-fit estable, probar longitud/offset y reducir.",
+      ],
+      complications: [
+        "Lesión neurovascular si se colocan tornillos fuera del cuadrante seguro posterosuperior.",
+        "Aflojamiento aséptico, dismetría de miembros o luxación.",
+      ],
+      hecam: [
+        { code: "09-0756", role: "Sistema de prótesis de cadera no cementada cerámica/polietileno" },
+        { code: "09-0757", role: "Sistema de prótesis de cadera primaria no cementada cerámica/cerámica" },
+        { code: "09-0717", role: "Prótesis total de cadera de revisión no cementada" },
+      ],
+    },
+    "tha-cemented": {
+      id: "tha-cemented",
+      name: "Prótesis total cementada / híbrida",
+      tagline: "Vástago autobloqueante con soporte en calcar y cótilo de polietileno entrecruzado con ceja antiluxante.",
+      indications: [
+        "Artrosis o fractura desplazada de cuello femoral en pacientes mayores con hueso osteoporótico (canal ancho).",
+        "Configuración híbrida (copa no cementada + vástago cementado) o totalmente cementada.",
+      ],
+      technique: [
+        "Fresar acetábulo dejando anclajes en el hueso esponjoso; presurizar cemento e implantar cótilo orientando la ceja antiluxante.",
+        "Colocar restrictor distal femoral, lavar/secar el canal, presurizar cemento e introducir vástago autobloqueante hasta el calcar.",
+      ],
+      complications: [
+        "Línea de radiolucidez por técnica de cementación deficiente.",
+        "Luxación o aflojamiento tardío.",
+      ],
+      hecam: [
+        { code: "09-0404", role: "Sistema de prótesis total de cadera cementada primaria autobloqueante" },
+        { code: "09-0755", role: "Sistema de prótesis de cadera híbrida" },
+      ],
+    },
+  },
+  patterns: {
+    none: {
+      id: "none",
+      ao: "Sin lesión",
+      name: "Cadera normal",
+      summary: "Cabeza esférica centrada en un acetábulo con espacio articular uniforme.",
+      lookFor: ["Línea de Shenton continua.", "Espacio articular superior ≥ 3–4 mm."],
+      stability: "Articulación congruente.",
+      usual: [],
+      why: "Referencia anatómica para planificar offset y centro de rotación.",
+    },
+    b1: {
+      id: "b1",
+      ao: "31B1",
+      name: "Fractura subcapital de cuello femoral",
+      classic: "Intracapsular subcapital",
+      summary: "Trazo justo bajo la cabeza femoral dentro de la cápsula articular; compromete los vasos retinaculares.",
+      lookFor: ["Interrupción de las trabéculas de compresión bajo la cabeza.", "Posible angulación en valgo o varo."],
+      stability: "Riesgo alto de necrosis avascular si está desplazada.",
+      usual: ["bipolar", "tha-cemented"],
+      why: "En adulto mayor se prefiere sustitución (hemiartroplastia bipolar o total) frente a osteosíntesis.",
+    },
+    b2: {
+      id: "b2",
+      ao: "31B2",
+      name: "Fractura transcervical desplazada (Garden IV)",
+      classic: "Intracapsular completamente desplazada",
+      summary: "Pérdida total de continuidad entre cuello y cabeza femoral; el miembro se acorta y rota hacia externo.",
+      lookFor: ["Trocánter menor prominente por rotación externa.", "Cabeza desconectada del eje del cuello."],
+      stability: "Muy inestable; tasa elevada de pseudoartrosis si solo se atornilla en mayores.",
+      usual: ["bipolar", "tha-cemented", "tha-uncemented"],
+      why: "Hemiartroplastia bipolar en baja demanda; prótesis total en paciente activo o con artrosis previa.",
+    },
+    oa: {
+      id: "oa",
+      ao: "Artrosis",
+      name: "Coxartrosis severa (pérdida articular)",
+      classic: "Artrosis de cadera",
+      summary: "Desgaste del cartílago acetabular y cefálico con pinzamiento articular y dolor incapacitante.",
+      lookFor: ["Pinzamiento del espacio articular superior.", "Esclerosis subcondral, quistes y osteofitos."],
+      stability: "Articulación rígida y dolorosa.",
+      usual: ["tha-uncemented", "tha-cemented"],
+      why: "Requiere prótesis total de cadera (reemplazo de ambos lados de la articulación), nunca bipolar.",
+    },
+  },
+  patternOrder: ["none", "b1", "b2", "oa"],
+  measuresCaption: "Cinco referencias en artroplastia de cadera",
+  measures: [
+    { name: "Inclinación acetabular (Lewinnek)", normal: "40° ± 10° (30°–50°)", note: "Mayor verticalidad favorece luxación superior y desgaste." },
+    { name: "Anteversión acetabular", normal: "15° ± 10° (5°–25°)", note: "Combinada con la anteversión femoral (~15°)." },
+    { name: "Cuadrante seguro para tornillos 6,5 mm", normal: "Posterosuperior", note: "Evita arteria/vena ilíaca externa y nervio obturador." },
+    { name: "Offset femoral", normal: "Simétrico al lado sano", note: "Mantiene tensión abductora y estabilidad articular." },
+    { name: "Diámetros cabeza bipolar (Volia)", normal: "38 a 54 mm ext. / 22 o 28 mm int.", note: "Cuellos modulares S, M, L y XL." },
+  ],
+  lessons: [
+    {
+      id: "hip1",
+      title: "Hemiartroplastia bipolar vs Prótesis total de cadera",
+      summary: "Por qué el estado del acetábulo y la actividad del paciente definen la indicación.",
+      body: [
+        "La hemiartroplastia bipolar sustituye solo la cabeza y el cuello del fémur, dejando el acetábulo nativo intacto. Es más rápida, con menor sangrado y menor tasa de luxación inicial, ideal en pacientes ancianos de baja demanda tras fractura intracapsular (31B).",
+        "La prótesis total sustituye tanto el fémur como el acetábulo: es obligatoria cuando existe artrosis previa del acetábulo o en pacientes más activos con expectativa de vida prolongada.",
+      ],
+    },
+    {
+      id: "hip2",
+      title: "Fijación cementada frente a no cementada (y sistemas híbridos)",
+      summary: "Cómo influyen la edad, el hueso osteoporótico y la morfología del canal.",
+      body: [
+        "El vástago no cementado (ficha «Vástago no cementado con recubrimiento» de Volia) depende de encajar a presión en hueso sano para osteointegrarse.",
+        "En hueso osteoporótico o canal muy ancho, el vástago cementado (con collar o autobloqueante) ofrece estabilidad mecánica inmediata desde el primer día y reduce el riesgo de fractura femoral al impactar.",
+      ],
+    },
+    {
+      id: "hip3",
+      title: "La zona segura de Lewinnek y los cuadrantes de Wasielewski",
+      summary: "Las dos reglas geométricas para evitar luxación y lesión vascular.",
+      body: [
+        "Para orientar la copa acetabular se busca la zona segura de Lewinnek: ~40° de inclinación y ~15° de anteversión.",
+        "Al colocar tornillos de esponjosa 6,5 mm a través de una copa de 3 orificios, solo el cuadrante posterosuperior (y con cautela el posteroinferior corto) es seguro; los cuadrantes anteriores ponen en peligro los vasos ilíacos y el nervio obturador.",
+      ],
+    },
+    {
+      id: "hip4",
+      title: "Pares articulares: cerámica, cromo-cobalto y polietileno entrecruzado",
+      summary: "Por qué cambian tanto los códigos HECAM entre 09-0756 y 09-0757.",
+      body: [
+        "El par articular define qué materiales rozan entre la cabeza y el inserto: metal/polietileno, cerámica/polietileno (09-0756) o cerámica/cerámica (09-0757).",
+        "El polietileno altamente entrecruzado (UHMWPE) y la cerámica reducen drásticamente las partículas de desgaste a largo plazo, por eso es clave revisar qué par pide el pliego.",
+      ],
+    },
+    {
+      id: "hip5",
+      title: "Fichas técnicas Osteotech / Volia: qué revisar antes de despachar",
+      summary: "Compatibilidad de conos, diámetros 22/28 mm y longitudes S–XL.",
+      body: [
+        "Las 8 fichas técnicas base de Volia cubren cabeza bipolar (38–54 mm externos; 22 o 28 mm internos), vástago largo cementado, vástago autobloqueante en calcar, vástago no cementado, acetábulo de 3 orificios, inserto, cótilo con ceja antiluxante y tornillos 6,5 mm.",
+        "Antes de enviar a quirófano confirmar siempre: compatibilidad del cono vástago-cabeza, rango completo de cuellos (S, M, L, XL), cemento con antibiótico y restrictor.",
+      ],
+    },
+  ],
+  quiz: [
+    { q: "¿Cuál es la orientación ideal (zona segura de Lewinnek) para la copa acetabular?", options: ["40° inclinación y 15° anteversión", "75° inclinación y 0° anteversión", "15° inclinación y 45° retroversión", "90° horizontal"], answer: 0, why: "40° ± 10° de inclinación y 15° ± 10° de anteversión minimizan el riesgo de luxación." },
+    { q: "¿En qué cuadrante acetabular es más seguro colocar los tornillos de esponjosa de 6,5 mm?", options: ["Posterosuperior", "Anterosuperior", "Anteroinferior", "En cualquier cuadrante sin distinción"], answer: 0, why: "El cuadrante posterosuperior tiene mejor masa ósea y evita los vasos ilíacos externos y el obturador." },
+    { q: "¿Cuándo está indicada una hemiartroplastia bipolar en lugar de prótesis total?", options: ["Fractura desplazada de cuello femoral en adulto mayor sin artrosis acetabular", "Coxartrosis severa con desgaste de ambos lados", "Fractura de diáfisis tibial", "Tendinitis del manguito rotador"], answer: 0, why: "La bipolar conserva el acetábulo sano; si el cartílago acetabular está desgastado se requiere prótesis total." },
+    { q: "En las fichas técnicas de Volia, ¿qué rango de diámetros externos cubre la Cabeza Bipolar?", options: ["38 a 54 mm", "12 a 18 mm", "70 a 90 mm", "Solo 28 mm"], answer: 0, why: "La ficha de Cabeza Bipolar de Volia especifica diámetros externos de 38 a 54 mm e internos de 22 o 28 mm." },
+    { q: "¿Para qué sirve el collar de apoyo en un vástago femoral cementado?", options: ["Apoyarse sobre el calcar femoral y transmitir carga axial sin hundimiento", "Fijar el trocánter mayor a la pelvis", "Sujetar el inserto acetabular", "Sustituir el cemento óseo"], answer: 0, why: "El collar descansa sobre el calcar medial optimizando la transferencia de carga." },
+    { q: "¿Para qué sirve la «ceja antiluxante» en un cótilo de polietileno entrecruzado?", options: ["Aumentar la cobertura y estabilidad en el cuadrante de mayor riesgo de luxación", "Permitir mayor desgaste", "Fijar tornillos en la diáfisis", "Reemplazar la cabeza femoral"], answer: 0, why: "La ceja elevada contiene la cabeza protésica frente a movimientos extremos." },
+    { q: "¿Qué par articular corresponde al código HECAM 09-0757?", options: ["No cementada cerámica/cerámica", "Bipolar cementada", "Fijador externo circular", "Placa volar de radio"], answer: 0, why: "09-0757 corresponde al sistema de prótesis primaria no cementada cerámica/cerámica." },
+    { q: "¿Qué ajusta la elección de cabeza modular S, M, L o XL?", options: ["La longitud del cuello protésico, el offset y la longitud final de la extremidad", "El diámetro del canal tibial", "El ángulo del tornillo sindesmal", "El tamaño de la incisión cutánea"], answer: 0, why: "Cambiar la profundidad del cono (S, M, L, XL) modifica la longitud de cuello y tensión abductora." },
+    { q: "¿Por qué las fracturas intracapsulares desplazadas (Garden IV) tienen alto riesgo de necrosis avascular?", options: ["Porque se interrumpen los vasos retinaculares que irrigan la cabeza a lo largo del cuello", "Porque el músculo deltoides pierde fuerza", "Porque el acetábulo se cierra", "Porque el peroné se acorta"], answer: 0, why: "La irrigación de la cabeza femoral es retrógrada por el cuello; al desplazarse se rompe el aporte vascular." },
+    { q: "¿Qué código HECAM corresponde a la prótesis de cadera bipolar con vástago largo cementado?", options: ["09-0370", "09-0358", "09-0499", "09-0710"], answer: 0, why: "09-0370 identifica la prótesis de cadera bipolar con vástago largo cementado en el HECAM 2026." },
+  ],
+  quizPraise: "Excelente dominio de artroplastia de cadera. Manejas las indicaciones de bipolar vs total, zona de Lewinnek y fichas Osteotech / Volia.",
+  sources: [
+    { title: "AO Surgery Reference: Femoral neck fractures (31B)", url: "https://surgeryreference.aofoundation.org/orthopedic-trauma/adult-trauma/proximal-femur/femoral-neck-fracture" },
+    { title: "Lewinnek safe zone and acetabular cup orientation (PMC5904493)", url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5904493/" },
+  ],
+  catalogModel: {
+    protesis: "tha-uncemented",
+    "injertos-cemento": "tha-cemented",
+  },
+};

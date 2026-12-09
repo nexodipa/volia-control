@@ -170,6 +170,7 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     setSelected: stage.setSelected,
     setView: stage.setView,
     resetView: stage.resetView,
+    setAutoRotate: stage.setAutoRotate,
     setRenderMode: stage.setRenderMode,
     setBoneTranslucent: stage.setBoneTranslucent,
     dispose: stage.dispose,

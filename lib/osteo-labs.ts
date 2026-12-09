@@ -677,6 +677,104 @@ export const OSTEO_LABS: OsteoLabCase[] = [
       systemNote: "Confirmar si el caso requiere módulo de 1,5 mm (falanges/hueso fino) o 2,0 mm (metacarpianos).",
     },
   },
+  {
+    id: "lab-hip-b2",
+    regionId: "hip",
+    title: "Fractura intracapsular de cuello femoral (Garden IV) en adulto mayor",
+    difficulty: "Inicial",
+    patientBrief: "Mujer de 82 años con caída domiciliaria, miembro inferior derecho acortado y en rotación externa. Acetábulo sano sin artrosis; fractura transcervical completamente desplazada.",
+    fractureId: "b2",
+    preferredView: "anterior",
+    step1Diagnosis: {
+      prompt: "¿Qué patrón y riesgo principal caracterizan a esta fractura intracapsular desplazada (Garden IV)?",
+      options: [
+        "31B2 transcervical desplazada con alto riesgo de necrosis avascular de la cabeza femoral",
+        "31A1 pertrocantérica estable fuera de la cápsula",
+        "44B2 bimaleolar de tobillo",
+      ],
+      answer: 0,
+      feedback: "Correcto: en fracturas intracapsulares desplazadas (31B2) se interrumpen los vasos retinaculares y la sustitución protésica evita necrosis y reintervenciones.",
+    },
+    step2ReductionTarget: {
+      minPct: 85,
+      metricName: "Longitud del miembro y altura del trocánter mayor",
+      targetText: "Restaure la altura femoral y corrija la rotación externa (≥ 85 %) antes de evaluar los componentes.",
+      displacedReadout: "Cabeza desconectada en el acetábulo; fémur acortado y rotado hacia externo.",
+      reducedReadout: "Eje y altura trocantérica alineados para implantar la prótesis.",
+    },
+    step3ImplantChoice: {
+      prompt: "Con acetábulo sano y paciente de 82 años, ¿qué componente de las fichas Osteotech/Volia resuelve la fractura?",
+      correctImplantId: "bipolar",
+      options: [
+        { implantId: "bipolar", label: "Hemiartroplastia bipolar (cabeza bipolar + vástago cementado)", rationale: "Sustituye cabeza y cuello respetando el acetábulo nativo, con estabilidad inmediata en hueso osteoporótico." },
+        { implantId: "tha-uncemented", label: "Prótesis total no cementada con tornillos", rationale: "Suele reservarse para pacientes más activos o con daño acetabular previo." },
+      ],
+    },
+    step4SafetyCheck: {
+      prompt: "Según las fichas técnicas base de Volia, ¿qué medidas debe tener listas la caja de Cabeza Bipolar?",
+      options: [
+        "Diámetros externos de 38 a 54 mm, internos de 22 o 28 mm y cuellos modulares S, M, L y XL",
+        "Placas en S de 3,5 mm derechas e izquierdas",
+        "Tornillos transsindesmales de 4,5 mm",
+      ],
+      answer: 0,
+      feedback: "Correcto: medir la cabeza nativa extraída (38–54 mm) y probar longitudes de cuello (S–XL) evita luxaciones y dismetrías.",
+    },
+    voliaLink: {
+      family: "protesis",
+      hecamCode: "09-0370",
+      systemNote: "HECAM 09-0370 (prótesis bipolar con vástago largo cementado) + fichas Volia Cabeza Bipolar y Vástago con collar.",
+    },
+  },
+  {
+    id: "lab-hip-oa",
+    regionId: "hip",
+    title: "Coxartrosis severa en paciente activo (artroplastia total)",
+    difficulty: "Intermedio",
+    patientBrief: "Varón de 62 años con dolor inguinal crónico, rigidez severa y pinzamiento articular completo en cadera derecha. Buena calidad ósea femoral y acetabular.",
+    fractureId: "oa",
+    preferredView: "acetabulo",
+    step1Diagnosis: {
+      prompt: "Cuando tanto la cabeza femoral como el cartílago del acetábulo están desgastados por artrosis, ¿qué reemplazo se indica?",
+      options: [
+        "Prótesis parcial bipolar conservando el acetábulo desgastado",
+        "Prótesis total de cadera (reemplazo femoral y acetabular)",
+        "Agujas de Kirschner percutáneas",
+      ],
+      answer: 1,
+      feedback: "Correcto: la artrosis afecta ambas superficies, por lo que requiere copa acetabular e inserto además del vástago femoral.",
+    },
+    step2ReductionTarget: {
+      minPct: 90,
+      metricName: "Centro de rotación articular y espacio protésico",
+      targetText: "Recupere el centro de rotación acetabular normal (≥ 90 %) restableciendo el espacio articular perdido.",
+      displacedReadout: "Pinzamiento articular superior por desgaste completo del cartílago.",
+      reducedReadout: "Centro de rotación normalizado para asentar la copa acetabular.",
+    },
+    step3ImplantChoice: {
+      prompt: "En paciente de 62 años con hueso cortical sano, ¿qué configuración del modelo 3D se implanta?",
+      correctImplantId: "tha-uncemented",
+      options: [
+        { implantId: "tha-uncemented", label: "Prótesis total no cementada (copa porosa + tornillos 6,5 mm + vástago)", rationale: "Logra fijación por press-fit y osteointegración biológica duradera sin cemento." },
+        { implantId: "bipolar", label: "Cabeza bipolar sola", rationale: "Dejaría el cartílago acetabular artrósico sin tratar, causando dolor persistente." },
+      ],
+    },
+    step4SafetyCheck: {
+      prompt: "¿Qué orientación acetabular y qué cuadrante seguro de tornillos 6,5 mm protege al paciente?",
+      options: [
+        "Copa a ~40° de inclinación / ~15° de anteversión y tornillos exclusivamente en el cuadrante posterosuperior",
+        "Copa vertical a 75° y tornillos en el cuadrante anterosuperior",
+        "No orientar la copa ni revisar los cuadrantes",
+      ],
+      answer: 0,
+      feedback: "Correcto: respetar Lewinnek (40°/15°) y el cuadrante posterosuperior previene luxaciones y lesiones de vasos ilíacos.",
+    },
+    voliaLink: {
+      family: "protesis",
+      hecamCode: "09-0756",
+      systemNote: "En HECAM existen versiones no cementadas cerámica/polietileno (09-0756) y cerámica/cerámica (09-0757).",
+    },
+  },
 ];
 
 export function labsForRegion(regionId: string): OsteoLabCase[] {

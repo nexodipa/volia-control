@@ -31,6 +31,8 @@ test("el Atlas aparte se compila, incluye las 5 escenas e imágenes y su catálo
     "osteo-scene-clavicle",
     "osteo-scene-ankle",
     "osteo-scene-hand",
+    "osteo-scene-hip",
+    "volia-portfolio",
   ]) {
     assert.ok(assets.some((f) => f.startsWith(scenePrefix)), `falta ${scenePrefix}`);
   }
