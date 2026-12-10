@@ -44,7 +44,7 @@ export const VOLIA_PORTFOLIO_LINES: VoliaPortfolioLine[] = [
     id: "placas-anatomicas",
     title: "Placas anatómicas bloqueadas y pequeños fragmentos",
     subtitle: "Radio distal, húmero proximal/distal, clavícula, tibia, peroné y fémur",
-    image: "/atlas/linea-placas.png",
+    image: "/atlas/linea-placas.webp",
     description: "Línea principal de Volia para osteosíntesis periarticular y diafisaria. Incluye placas precontorneadas con bloqueo estándar y de ángulo variable (2.4, 2.7, 3.5 y 4.5 mm) diseñadas para acompañar la anatomía del hueso sin irritar tendones.",
     highlights: [
       "Radio distal (MR-VA y AVL volar/dorsal), húmero tipo PHILOS, clavícula en S y lateral, tibia proximal/distal, peroné distal y tobillo.",
@@ -65,7 +65,7 @@ export const VOLIA_PORTFOLIO_LINES: VoliaPortfolioLine[] = [
     id: "miniplacas-mano-pie",
     title: "Miniplacas y pequeñas articulaciones (1.5 a 2.7 mm)",
     subtitle: "Cirugía de mano, muñeca fina, antepié, calcáneo y fragmentos pequeños",
-    image: "/atlas/linea-miniplacas.png",
+    image: "/atlas/linea-miniplacas.webp",
     description: "Sistemas de bajo perfil pensados para falanges, metacarpianos, metatarsianos y pequeños fragmentos articulares donde los tejidos blandos exigen mínima prominencia metálica.",
     highlights: [
       "Módulos completos en diámetros 1.5 mm, 2.0 mm, 2.4 mm y 2.7 mm.",
@@ -86,7 +86,7 @@ export const VOLIA_PORTFOLIO_LINES: VoliaPortfolioLine[] = [
     id: "clavos-endomedulares",
     title: "Clavos endomedulares y cefalomedulares",
     subtitle: "Fémur proximal (cadera), fémur diafisario, tibia y húmero",
-    image: "/atlas/linea-clavos.png",
+    image: "/atlas/linea-clavos.webp",
     description: "Tutores intramedulares en titanio y acero quirúrgico para fracturas de huesos largos y región trocantérica de cadera, permitiendo abordajes mínimamente invasivos y reparto axial de cargas.",
     highlights: [
       "Clavos cefalomedulares estándar y largos para fracturas 31A1–31A3 de cadera.",
@@ -107,7 +107,7 @@ export const VOLIA_PORTFOLIO_LINES: VoliaPortfolioLine[] = [
     id: "fijacion-externa",
     title: "Fijación externa modular y control de daños",
     subtitle: "Antebrazo, muñeca, húmero, tibia, fémur, pelvis y sistemas circulares",
-    image: "/atlas/linea-fijacion-externa.png",
+    image: "/atlas/linea-fijacion-externa.webp",
     description: "Soluciones rápidas y estables para fracturas expuestas, politraumatismo, edema severo o alargamientos óseos cuando las partes blandas impiden colocar una placa o clavo definitivo inmediato.",
     highlights: [
       "Fijadores externos descartables/modulares por segmento (muñeca, húmero, tibia, fémur, pelvis).",
@@ -133,7 +133,7 @@ export const VOLIA_PORTFOLIO_LINES: VoliaPortfolioLine[] = [
     id: "artroplastia-cadera",
     title: "Artroplastia de cadera y componentes protésicos",
     subtitle: "Hemiartroplastia bipolar, vástagos cementados/no cementados y acetábulo",
-    image: "/atlas/linea-protesis-cadera.png",
+    image: "/atlas/linea-protesis-cadera.webp",
     description: "Componentes de reemplazo articular de cadera (línea Osteotech / fichas técnicas Volia) en aleación cromo-cobalto, titanio con recubrimiento poroso y polietileno entrecruzado para fracturas intracapsulares y artrosis.",
     highlights: [
       "Cabezas bipolares (38 a 54 mm externos) y cabezas modulares.",
@@ -154,7 +154,7 @@ export const VOLIA_PORTFOLIO_LINES: VoliaPortfolioLine[] = [
     id: "soporte-operativo-volia",
     title: "Soporte quirúrgico, fichas técnicas y gestión hospitalaria Volia",
     subtitle: "Qué hace el equipo Volia antes, durante y después de cada cirugía o pliego",
-    image: "/atlas/hero-osteosintesis.png",
+    image: "/atlas/hero-osteosintesis.webp",
     description: "Volia S.A.S. no solo provee implantes: acompaña la trazabilidad técnica, regulatoria (ARCSA), compatibilidad de instrumental en quirófano y análisis de pliegos públicos (HECAM / SERCOP).",
     highlights: [
       "Lectura técnica de pliegos e ítems hospitalarios (diferenciando titanio vs acero quirúrgico, ángulo variable vs fijo).",

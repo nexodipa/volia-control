@@ -18,6 +18,11 @@ export default defineConfig({
           }
           if (id.includes("osteo-catalog")) return "osteo-catalog";
           if (id.includes("osteo-labs")) return "osteo-labs";
+          if (id.includes("osteo-surgery-sim") || id.includes("SurgicalInstruments")) return "osteo-surgery-sim";
+          if (id.includes("osteo-principles") || id.includes("OsteoDiagrams")) return "osteo-principles";
+          if (/[/\\]lib[/\\]osteo-(regions|region|atlas|tibia|femur|humerus|clavicle|ankle|hand|hip)\./.test(id)) {
+            return "osteo-regions";
+          }
         },
       },
     },

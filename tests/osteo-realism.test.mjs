@@ -64,3 +64,24 @@ test("classifyBoneSurface distingue cartílago, esponjosa, metáfisis y cortical
   assert.equal(classifyBoneSurface("femur-trochanter-greater", -0.7, 0.5), "metaphysis");
   assert.equal(classifyBoneSurface("radius-shaft", 0.8, 0.1), "cortex");
 });
+
+test("weldSmoothNormals genera normales unitarias suaves y soporta coordenadas grandes (> 100) sin colisiones", () => {
+  const a = 20 * Math.PI / 180;
+  const pos = [
+    120.5, -140.25, 105.75,
+    120.5, -140.25, 105.75,
+    120.5, 140.25, 105.75, // distinto Y grande, no debe colisionar con los anteriores
+  ];
+  const norm = new Float32Array([
+    1, 0, 0,
+    Math.cos(a), 0, Math.sin(a),
+    0, 0, 1,
+  ]);
+  const out = weldSmoothNormals(pos, norm);
+  for (let i = 0; i < 3; i++) {
+    const len = Math.hypot(out[i * 3], out[i * 3 + 1], out[i * 3 + 2]);
+    assert.ok(Math.abs(len - 1) < 1e-5, `normal no unitaria en vértice ${i}: ${len}`);
+  }
+  assert.ok(Math.abs(out[0] - out[3]) < 1e-6 && Math.abs(out[2] - out[5]) < 1e-6, "costura con coord > 100 soldada");
+  assert.ok(Math.abs(out[8] - 1) < 1e-6 && Math.abs(out[6]) < 1e-6, "vértice separado sin colisión de clave");
+});

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ATLAS_REGIONS, atlasRegion } from "../lib/osteo-regions";
 import { gradeRegionQuiz, type SceneId } from "../lib/osteo-region";
 import type { HecamItem } from "../lib/hecam";
@@ -237,15 +237,21 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
     return () => { alive = false; };
   }, [tab, hecam, dataUrl]);
 
+  const deferredQuery = useDeferredValue(query);
+  const catalogActive = tab === "catalogo" || tab === "implantes";
   const byCode = useMemo(() => new Map((hecam ?? []).map((i) => [i.c, i])), [hecam]);
-  const catalog = useMemo(() => buildCatalog(hecam ?? []), [hecam]);
-  const counts = useMemo(() => familyCounts(catalog), [catalog]);
+  const catalog = useMemo(() => (hecam ? buildCatalog(hecam) : []), [hecam]);
+  const counts = useMemo(
+    () => (catalogActive && catalog.length ? familyCounts(catalog) : ({} as Record<FamilyId, number>)),
+    [catalogActive, catalog],
+  );
   const rows = useMemo(() => {
-    const out = filterRows(catalog, { family, query, region, material, onlyPriced });
+    if (!catalogActive || !catalog.length) return [];
+    const out = filterRows(catalog, { family, query: deferredQuery, region, material, onlyPriced });
     if (sort === "codigo") return out.sort((a, b) => a.code.localeCompare(b.code));
     const p = (r: (typeof out)[number]) => bestPrice(r) ?? (sort === "menor" ? Infinity : -Infinity);
     return out.sort((a, b) => (sort === "menor" ? p(a) - p(b) : p(b) - p(a)));
-  }, [catalog, family, query, region, material, onlyPriced, sort]);
+  }, [catalogActive, catalog, family, deferredQuery, region, material, onlyPriced, sort]);
   const selectedFamily = family ? FAMILY_BY_ID[family] : null;
   const resetCatalogPage = () => setLimit(PAGE);
 
@@ -534,7 +540,7 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
         </div>
         <div className="atlas-hero-media">
           {/* eslint-disable-next-line @next/next/no-img-element -- compatible con Next.js y build estático Vite */}
-          <img src="/atlas/hero-osteosintesis.png" alt="Ilustración de osteosíntesis anatómica con placas y clavos quirúrgicos" />
+          <img src="/atlas/hero-osteosintesis.webp" alt="Ilustración de osteosíntesis anatómica con placas y clavos quirúrgicos" decoding="async" fetchPriority="high" />
         </div>
       </div>
 
@@ -1252,7 +1258,7 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                 <article className="atlas-card atlas-portfolio-card" key={line.id}>
                   <div className="atlas-portfolio-media">
                     {/* eslint-disable-next-line @next/next/no-img-element -- compatible con Next.js y build estático Vite */}
-                    <img src={line.image} alt={line.title} loading="lazy" />
+                    <img src={line.image} alt={line.title} loading="lazy" decoding="async" />
                   </div>
                   <div className="atlas-portfolio-info">
                     <small>{line.systemsCountLabel}</small>

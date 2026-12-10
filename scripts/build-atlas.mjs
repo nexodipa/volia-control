@@ -3,7 +3,7 @@
 //  2. una copia del catálogo HECAM SIN precios, cantidades, presupuestos ni contratistas;
 //  3. los íconos y la fuente que ya usa Volia Control.
 // Uso: node scripts/build-atlas.mjs
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
@@ -35,8 +35,9 @@ for (const f of ["app-icon-192.png", "app-icon-512.png", "app-icon-maskable-512.
 const font = "figtree-latin-wght-normal.woff2";
 if (existsSync(join(root, "public", "fonts", font))) copyFileSync(join(root, "public", "fonts", font), join(app, "public", "fonts", font));
 const atlasAssets = join(root, "public", "atlas");
+const outAtlas = join(app, "public", "atlas");
+rmSync(outAtlas, { recursive: true, force: true });
 if (existsSync(atlasAssets)) {
-  const outAtlas = join(app, "public", "atlas");
   mkdirSync(outAtlas, { recursive: true });
   for (const f of readdirSync(atlasAssets)) {
     if (/\.(png|jpg|jpeg|webp|svg)$/i.test(f)) copyFileSync(join(atlasAssets, f), join(outAtlas, f));

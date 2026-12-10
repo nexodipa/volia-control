@@ -38,15 +38,16 @@ test("el Atlas aparte se compila, incluye las 5 escenas e imágenes y su catálo
   }
   const atlasImgs = readdirSync(join(root, "atlas-aparte", "dist", "atlas"));
   for (const img of [
-    "hero-osteosintesis.png",
-    "linea-placas.png",
-    "linea-clavos.png",
-    "linea-miniplacas.png",
-    "linea-protesis-cadera.png",
-    "linea-fijacion-externa.png",
+    "hero-osteosintesis.webp",
+    "linea-placas.webp",
+    "linea-clavos.webp",
+    "linea-miniplacas.webp",
+    "linea-protesis-cadera.webp",
+    "linea-fijacion-externa.webp",
   ]) {
     assert.ok(atlasImgs.includes(img), `falta imagen ${img}`);
   }
+  assert.ok(!atlasImgs.some((f) => f.endsWith(".png")), "no deben quedar PNG obsoletos en atlas/");
 });
 
 test("el Worker del Atlas aparte solo sirve archivos estáticos y es independiente de Volia Control", () => {

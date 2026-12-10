@@ -43,7 +43,7 @@ test("la guía del portafolio Volia cubre las 6 líneas con imágenes existentes
     assert.ok(line.title && line.description && line.highlights.length >= 2);
     assert.ok(line.systemsSample.length >= 3, `${line.id}: sistemas vacíos`);
     assert.ok(line.surgeonChecklist.length >= 3, `${line.id}: checklist vacío`);
-    assert.match(line.image, /^\/atlas\/[a-z0-9-]+\.png$/);
+    assert.match(line.image, /^\/atlas\/[a-z0-9-]+\.webp$/);
     const diskPath = new URL(`../public${line.image}`, import.meta.url);
     assert.ok(readFileSync(diskPath).byteLength > 1024, `imagen faltante o vacía: ${line.image}`);
   }

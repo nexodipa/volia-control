@@ -47,6 +47,7 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#f6f8f7"));
         webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -72,6 +73,7 @@ public class MainActivity extends Activity {
         settings.setDatabaseEnabled(true);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
 
@@ -135,6 +137,24 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        if (webView != null) {
+            webView.onPause();
+            webView.pauseTimers();
+        }
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (webView != null) {
+            webView.onResume();
+            webView.resumeTimers();
+        }
+    }
+
+    @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
         if (webView != null) {
@@ -167,7 +187,10 @@ public class MainActivity extends Activity {
                 : null;
         Map<String, String> headers = new HashMap<>();
         headers.put("Access-Control-Allow-Origin", "https://localhost");
-        headers.put("Cache-Control", "no-store");
+        boolean immutableAsset = assetPath.startsWith("www/assets/")
+                || assetPath.startsWith("www/fonts/")
+                || assetPath.startsWith("www/atlas/");
+        headers.put("Cache-Control", immutableAsset ? "public, max-age=31536000, immutable" : "no-store");
         return new WebResourceResponse(mime, encoding, 200, "OK", headers, stream);
     }
 

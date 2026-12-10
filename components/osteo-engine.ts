@@ -13,7 +13,7 @@ export type Three = typeof T;
 export type Vec3 = [number, number, number];
 export type ViewDef = { pos: Vec3; target: Vec3 };
 export type ZoneRule = string | ((x: number, y: number, z: number) => string);
-export type Entry = { mesh: T.Mesh; rule: ZoneRule; base: Vec3; isBone?: boolean };
+export type Entry = { mesh: T.Mesh; rule: ZoneRule; base: Vec3; isBone?: boolean; zones?: string[]; anatColors?: Float32Array };
 export type RenderMode = "anatomico" | "fluoroscopia";
 export type InstrumentAnimKind =
   | "clamp"
@@ -94,7 +94,8 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const key = new THREE.DirectionalLight(0xfff5e8, 1.55);
   key.position.set(6, 9, 12);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
+  const shadowSize = typeof window !== "undefined" && window.innerWidth < 768 ? 512 : 1024;
+  key.shadow.mapSize.set(shadowSize, shadowSize);
   key.shadow.camera.near = 1;
   key.shadow.camera.far = 45;
   key.shadow.camera.left = -18;
@@ -130,8 +131,16 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   let userTranslucent = false;
   let implantTranslucent = false;
   let currentView = opts.first;
+  let raf = 0;
+  let disposed = false;
+  let hidden = typeof document !== "undefined" ? document.hidden : false;
   let dirty = true;
-  const request = () => { dirty = true; };
+  let loopFn: (() => void) | null = null;
+  const schedule = () => {
+    if (disposed || hidden || raf !== 0 || !loopFn) return;
+    raf = requestAnimationFrame(loopFn);
+  };
+  const request = () => { dirty = true; schedule(); };
 
   const toGeometry = (m: MeshData) => {
     const g = new THREE.BufferGeometry();
@@ -199,22 +208,19 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     steelMat.needsUpdate = true;
   };
 
-  const paint = (e: Entry) => {
+  const precomputeEntry = (e: Entry) => {
     const g = e.mesh.geometry;
     const pos = g.getAttribute("position");
     const norm = g.getAttribute("normal");
-    const col = g.getAttribute("color");
-    const xray = renderMode === "fluoroscopia";
     const isBone = e.isBone ?? e.mesh.material === boneMat;
+    const zones = new Array<string>(pos.count);
+    const anatColors = new Float32Array(pos.count * 3);
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
       const zone = typeof e.rule === "function" ? e.rule(x, y, z) : e.rule;
+      zones[i] = zone;
       let c: Vec3;
-      if (zone === selected) {
-        c = COLORS.selected;
-      } else if (xray) {
-        c = isBone ? COLORS.xrayBone : COLORS.xrayImplant;
-      } else if (isBone && norm) {
+      if (isBone && norm) {
         const nx = norm.getX(i), ny = norm.getY(i);
         const surface = classifyBoneSurface(zone, nx, ny);
         const n = boneNoise3D(x, y, z);
@@ -234,7 +240,32 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
       } else {
         c = e.base;
       }
-      col.setXYZ(i, c[0], c[1], c[2]);
+      anatColors[i * 3] = c[0];
+      anatColors[i * 3 + 1] = c[1];
+      anatColors[i * 3 + 2] = c[2];
+    }
+    e.zones = zones;
+    e.anatColors = anatColors;
+  };
+
+  const paint = (e: Entry) => {
+    if (!e.zones || !e.anatColors) precomputeEntry(e);
+    const g = e.mesh.geometry;
+    const col = g.getAttribute("color");
+    const zones = e.zones!;
+    const anat = e.anatColors!;
+    const xray = renderMode === "fluoroscopia";
+    const isBone = e.isBone ?? e.mesh.material === boneMat;
+    const xrayColor = isBone ? COLORS.xrayBone : COLORS.xrayImplant;
+    for (let i = 0; i < zones.length; i++) {
+      if (zones[i] === selected) {
+        col.setXYZ(i, COLORS.selected[0], COLORS.selected[1], COLORS.selected[2]);
+      } else if (xray) {
+        col.setXYZ(i, xrayColor[0], xrayColor[1], xrayColor[2]);
+      } else {
+        const k = i * 3;
+        col.setXYZ(i, anat[k], anat[k + 1], anat[k + 2]);
+      }
     }
     col.needsUpdate = true;
   };
@@ -242,6 +273,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     const e: Entry = { mesh, rule, base, isBone: mesh.material === boneMat };
+    precomputeEntry(e);
     entries.push(e);
     paint(e);
     parent.add(mesh);
@@ -320,29 +352,44 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   };
   const resetView = () => setView(currentView);
 
-  // ---------- bucle ----------
-  let raf = 0;
-  let disposed = false;
+  // ---------- bucle bajo demanda ----------
   const loop = () => {
-    if (disposed) return;
-    raf = requestAnimationFrame(loop);
-    for (const tick of tickers) if (tick()) request();
+    raf = 0;
+    if (disposed || hidden) return;
+    let active = false;
+    for (const tick of tickers) if (tick()) active = true;
     if (tween) {
       tween.k = Math.min(1, tween.k + 0.06);
       const e = (1 - Math.cos(Math.PI * tween.k)) / 2;
       camera.position.lerpVectors(tween.from, tween.to, e);
       controls.target.lerpVectors(tween.fromT, tween.toT, e);
       if (tween.k >= 1) tween = null;
-      request();
+      active = true;
     }
     const moving = controls.update();
-    if (controls.autoRotate && !tween) request();
-    if (dirty || moving) {
+    if (controls.autoRotate && !tween) active = true;
+    if (dirty || moving || active) {
       renderer.render(scene, camera);
       dirty = false;
     }
+    if (dirty || moving || active) schedule();
   };
-  loop();
+  loopFn = loop;
+  const onVisibility = () => {
+    hidden = typeof document !== "undefined" ? document.hidden : false;
+    if (hidden) {
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    } else {
+      request();
+    }
+  };
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onVisibility);
+  }
+  schedule();
 
   const observer = new ResizeObserver(() => {
     renderer.setSize(width(), height());
@@ -401,6 +448,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     toolGroup.remove(activeToolAnim.group);
     activeToolAnim.disposables.forEach((d) => d.dispose());
     activeToolAnim = null;
+    request();
   };
 
   const setTargetBeacon = (spec: BeaconSpec) => {
@@ -661,7 +709,13 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     },
     dispose() {
       disposed = true;
-      cancelAnimationFrame(raf);
+      if (raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      if (typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", onVisibility);
+      }
       observer.disconnect();
       disposeToolAnim();
       disposeTempWire();

@@ -107,11 +107,17 @@ export function computeBoneUVs(positions: Float32Array | number[], normals: Floa
 export function weldSmoothNormals(positions: Float32Array | number[], normals: Float32Array): Float32Array {
   const count = Math.floor(positions.length / 3);
   const out = new Float32Array(normals.length);
-  const buckets = new Map<string, number[]>();
+  const buckets = new Map<number | string, number[]>();
 
   for (let i = 0; i < count; i++) {
     const p = i * 3;
-    const key = `${Math.round(positions[p] * 1000)},${Math.round(positions[p + 1] * 1000)},${Math.round(positions[p + 2] * 1000)}`;
+    const ix = Math.round(positions[p] * 1000);
+    const iy = Math.round(positions[p + 1] * 1000);
+    const iz = Math.round(positions[p + 2] * 1000);
+    const key: number | string =
+      Math.abs(ix) < 60000 && Math.abs(iy) < 60000 && Math.abs(iz) < 60000
+        ? ((ix + 65536) * 131072 + (iy + 65536)) * 131072 + (iz + 65536)
+        : `${ix},${iy},${iz}`;
     const list = buckets.get(key);
     if (list) list.push(i);
     else buckets.set(key, [i]);
@@ -171,17 +177,16 @@ function createRng(seed: number) {
   };
 }
 
-function makeCanvasTexture(
-  THREE: Three,
-  size: number,
-  draw: (ctx: CanvasRenderingContext2D, size: number) => void,
-  srgb: boolean,
-): T.CanvasTexture {
+function drawToCanvas(size: number, draw: (ctx: CanvasRenderingContext2D, size: number) => void): HTMLCanvasElement {
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d");
   if (ctx) draw(ctx, size);
+  return canvas;
+}
+
+function wrapCanvasTexture(THREE: Three, canvas: HTMLCanvasElement, srgb: boolean): T.CanvasTexture {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
@@ -191,6 +196,13 @@ function makeCanvasTexture(
   return tex;
 }
 
+let cachedCanvases: {
+  boneAlbedo: HTMLCanvasElement;
+  boneBump: HTMLCanvasElement;
+  boneRoughness: HTMLCanvasElement;
+  metalBump: HTMLCanvasElement;
+} | null = null;
+
 export type SurgicalTextures = {
   boneAlbedoMap: T.CanvasTexture;
   boneBumpMap: T.CanvasTexture;
@@ -199,110 +211,119 @@ export type SurgicalTextures = {
   dispose(): void;
 };
 
-/** Crea mapas procedurales de periostio/cortical, microporos y metal cepillado para iluminación PBR realista. */
+/** Crea mapas procedurales de periostio/cortical, microporos y metal cepillado para iluminación PBR realista (con caché de lienzos). */
 export function createSurgicalTextures(THREE: Three): SurgicalTextures {
-  const boneAlbedoMap = makeCanvasTexture(THREE, 512, (ctx, size) => {
-    const rng = createRng(4019);
-    ctx.fillStyle = "#faf7f0";
-    ctx.fillRect(0, 0, size, size);
+  if (!cachedCanvases) {
+    const boneAlbedo = drawToCanvas(512, (ctx, size) => {
+      const rng = createRng(4019);
+      ctx.fillStyle = "#faf7f0";
+      ctx.fillRect(0, 0, size, size);
 
-    // Suaves manchas orgánicas periósticas (valor alto y neutro para no oscurecer la selección roja).
-    for (let i = 0; i < 180; i++) {
-      const x = rng() * size, y = rng() * size, r = 14 + rng() * 36;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      const tone = rng() > 0.5 ? "rgba(235,224,204,0.12)" : "rgba(255,253,248,0.12)";
-      g.addColorStop(0, tone);
-      g.addColorStop(1, "rgba(255,255,255,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+      // Suaves manchas orgánicas periósticas (valor alto y neutro para no oscurecer la selección roja).
+      for (let i = 0; i < 180; i++) {
+        const x = rng() * size, y = rng() * size, r = 14 + rng() * 36;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        const tone = rng() > 0.5 ? "rgba(235,224,204,0.12)" : "rgba(255,253,248,0.12)";
+        g.addColorStop(0, tone);
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-    // Finas estrías longitudinales del hueso cortical (líneas haversianas).
-    for (let i = 0; i < 420; i++) {
-      const x = rng() * size, y = rng() * size, len = 24 + rng() * 90;
-      ctx.strokeStyle = rng() > 0.4 ? "rgba(214,200,176,0.16)" : "rgba(255,252,245,0.16)";
-      ctx.lineWidth = 0.6 + rng() * 1.1;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (rng() - 0.5) * 4, y + len);
-      ctx.stroke();
-    }
+      // Finas estrías longitudinales del hueso cortical (líneas haversianas).
+      for (let i = 0; i < 420; i++) {
+        const x = rng() * size, y = rng() * size, len = 24 + rng() * 90;
+        ctx.strokeStyle = rng() > 0.4 ? "rgba(214,200,176,0.16)" : "rgba(255,252,245,0.16)";
+        ctx.lineWidth = 0.6 + rng() * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (rng() - 0.5) * 4, y + len);
+        ctx.stroke();
+      }
 
-    // Microporos y canales vasculares discretos.
-    for (let i = 0; i < 650; i++) {
-      const x = rng() * size, y = rng() * size, r = 0.4 + rng() * 1.1;
-      ctx.fillStyle = "rgba(182,164,136,0.22)";
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }, true);
+      // Microporos y canales vasculares discretos.
+      for (let i = 0; i < 650; i++) {
+        const x = rng() * size, y = rng() * size, r = 0.4 + rng() * 1.1;
+        ctx.fillStyle = "rgba(182,164,136,0.22)";
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
 
-  const boneBumpMap = makeCanvasTexture(THREE, 512, (ctx, size) => {
-    const rng = createRng(9923);
-    ctx.fillStyle = "#888888";
-    ctx.fillRect(0, 0, size, size);
+    const boneBump = drawToCanvas(512, (ctx, size) => {
+      const rng = createRng(9923);
+      ctx.fillStyle = "#888888";
+      ctx.fillRect(0, 0, size, size);
 
-    for (let i = 0; i < 260; i++) {
-      const x = rng() * size, y = rng() * size, r = 10 + rng() * 28;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      const val = rng() > 0.5 ? "rgba(170,170,170,0.16)" : "rgba(95,95,95,0.16)";
-      g.addColorStop(0, val);
-      g.addColorStop(1, "rgba(136,136,136,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+      for (let i = 0; i < 260; i++) {
+        const x = rng() * size, y = rng() * size, r = 10 + rng() * 28;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        const val = rng() > 0.5 ? "rgba(170,170,170,0.16)" : "rgba(95,95,95,0.16)";
+        g.addColorStop(0, val);
+        g.addColorStop(1, "rgba(136,136,136,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
-    for (let i = 0; i < 520; i++) {
-      const x = rng() * size, y = rng() * size, len = 18 + rng() * 80;
-      ctx.strokeStyle = rng() > 0.5 ? "rgba(175,175,175,0.22)" : "rgba(92,92,92,0.22)";
-      ctx.lineWidth = 0.6 + rng() * 1.0;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + (rng() - 0.5) * 3, y + len);
-      ctx.stroke();
-    }
+      for (let i = 0; i < 520; i++) {
+        const x = rng() * size, y = rng() * size, len = 18 + rng() * 80;
+        ctx.strokeStyle = rng() > 0.5 ? "rgba(175,175,175,0.22)" : "rgba(92,92,92,0.22)";
+        ctx.lineWidth = 0.6 + rng() * 1.0;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (rng() - 0.5) * 3, y + len);
+        ctx.stroke();
+      }
 
-    for (let i = 0; i < 950; i++) {
-      const x = rng() * size, y = rng() * size, r = 0.5 + rng() * 1.4;
-      ctx.fillStyle = rng() > 0.25 ? "rgba(62,62,62,0.34)" : "rgba(188,188,188,0.22)";
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }, false);
+      for (let i = 0; i < 950; i++) {
+        const x = rng() * size, y = rng() * size, r = 0.5 + rng() * 1.4;
+        ctx.fillStyle = rng() > 0.25 ? "rgba(62,62,62,0.34)" : "rgba(188,188,188,0.22)";
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
 
-  const boneRoughnessMap = makeCanvasTexture(THREE, 512, (ctx, size) => {
-    const rng = createRng(7311);
-    ctx.fillStyle = "#b8b8b8";
-    ctx.fillRect(0, 0, size, size);
-    for (let i = 0; i < 240; i++) {
-      const x = rng() * size, y = rng() * size, r = 12 + rng() * 34;
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      const val = rng() > 0.5 ? "rgba(218,218,218,0.24)" : "rgba(138,138,138,0.24)";
-      g.addColorStop(0, val);
-      g.addColorStop(1, "rgba(184,184,184,0)");
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }, false);
+    const boneRoughness = drawToCanvas(512, (ctx, size) => {
+      const rng = createRng(7311);
+      ctx.fillStyle = "#b8b8b8";
+      ctx.fillRect(0, 0, size, size);
+      for (let i = 0; i < 240; i++) {
+        const x = rng() * size, y = rng() * size, r = 12 + rng() * 34;
+        const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+        const val = rng() > 0.5 ? "rgba(218,218,218,0.24)" : "rgba(138,138,138,0.24)";
+        g.addColorStop(0, val);
+        g.addColorStop(1, "rgba(184,184,184,0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    });
 
-  const metalBumpMap = makeCanvasTexture(THREE, 256, (ctx, size) => {
-    const rng = createRng(5521);
-    ctx.fillStyle = "#808080";
-    ctx.fillRect(0, 0, size, size);
-    for (let y = 0; y < size; y++) {
-      const shade = 114 + Math.floor(rng() * 28);
-      ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
-      ctx.fillRect(0, y, size, 1);
-    }
-  }, false);
+    const metalBump = drawToCanvas(256, (ctx, size) => {
+      const rng = createRng(5521);
+      ctx.fillStyle = "#808080";
+      ctx.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y++) {
+        const shade = 114 + Math.floor(rng() * 28);
+        ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+        ctx.fillRect(0, y, size, 1);
+      }
+    });
+
+    cachedCanvases = { boneAlbedo, boneBump, boneRoughness, metalBump };
+  }
+
+  const boneAlbedoMap = wrapCanvasTexture(THREE, cachedCanvases.boneAlbedo, true);
+  const boneBumpMap = wrapCanvasTexture(THREE, cachedCanvases.boneBump, false);
+  const boneRoughnessMap = wrapCanvasTexture(THREE, cachedCanvases.boneRoughness, false);
+  const metalBumpMap = wrapCanvasTexture(THREE, cachedCanvases.metalBump, false);
 
   return {
     boneAlbedoMap,
