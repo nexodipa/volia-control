@@ -69,3 +69,6 @@ deploy-log.txt
 /atlas-android/app/src/main/res/mipmap-*/
 /atlas-android/out/
 /atlas-android/local.properties
+
+# Atlas Windows (artefactos generados por scripts/build-atlas-windows.mjs)
+/atlas-windows/out/
