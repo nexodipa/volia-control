@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { ATLAS_REGIONS } from "../lib/osteo-regions.ts";
 import {
+  SIMULATOR_GUIDE_STEPS,
   SURGICAL_TOOLS,
   SURGERY_PROCEDURES,
   procedureForRegion,
@@ -19,8 +20,20 @@ describe("osteo-surgery-sim", () => {
       assert.ok(tool.name.length > 5, `Falta nombre en ${k}`);
       assert.ok(tool.shortName.length > 1, `Falta nombre corto en ${k}`);
       assert.ok(tool.role.length > 10, `Falta rol en ${k}`);
+      assert.ok(tool.howToUse.length > 10, `Falta howToUse en ${k}`);
+      assert.ok(tool.biomechanicalEffect.length > 10, `Falta biomechanicalEffect en ${k}`);
+      assert.ok(tool.commonMistake.length > 10, `Falta commonMistake en ${k}`);
       assert.ok(tool.tip.length > 10, `Falta consejo en ${k}`);
     }
+  });
+
+  it("define los 4 pasos de la guía interactiva del simulador", () => {
+    assert.equal(SIMULATOR_GUIDE_STEPS.length, 4);
+    SIMULATOR_GUIDE_STEPS.forEach((step, idx) => {
+      assert.equal(step.number, idx + 1);
+      assert.ok(step.title.length > 5);
+      assert.ok(step.detail.length > 20);
+    });
   });
 
   it("cubre las 8 regiones anatómicas con 6 pasos válidos cada una", () => {

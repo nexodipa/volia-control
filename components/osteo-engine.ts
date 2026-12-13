@@ -302,13 +302,25 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   // ---------- selección por toque ----------
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  let down: { x: number; y: number } | null = null;
+  const activePointers = new Set<number>();
+  let hadMultiTouch = false;
+  let down: { id: number; x: number; y: number; isTouch: boolean } | null = null;
   const visibleChain = (o: T.Object3D | null) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
 
-  const pick = (clientX: number, clientY: number): { zone: string; point: Vec3 } | null => {
+  let currentBeaconPos: Vec3 | null = null;
+  let beaconHitMesh: T.Mesh | null = null;
+
+  const pickAt = (clientX: number, clientY: number): { zone: string; point: Vec3 } | null => {
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
+    if (beaconHitMesh && visibleChain(beaconHitMesh)) {
+      const bHits = raycaster.intersectObject(beaconHitMesh, false);
+      if (bHits.length) {
+        const pt = currentBeaconPos ?? ([bHits[0].point.x, bHits[0].point.y, bHits[0].point.z] as Vec3);
+        return { zone: "beacon-target", point: pt };
+      }
+    }
     const hits = raycaster.intersectObjects(entries.map((e) => e.mesh).filter((m) => visibleChain(m)), false);
     if (!hits.length) return null;
     const hit = hits[0];
@@ -319,13 +331,46 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     const local = entry.mesh.worldToLocal(hit.point.clone());
     return { zone: entry.rule(local.x, local.y, local.z), point };
   };
-  const onDown = (ev: PointerEvent) => { down = { x: ev.clientX, y: ev.clientY }; };
+
+  const pick = (clientX: number, clientY: number, isTouch: boolean): { zone: string; point: Vec3 } | null => {
+    const direct = pickAt(clientX, clientY);
+    if (direct || !isTouch) return direct;
+    for (const [dx, dy] of [[12, 0], [-12, 0], [0, 12], [0, -12]] as const) {
+      const probe = pickAt(clientX + dx, clientY + dy);
+      if (probe) return probe;
+    }
+    return null;
+  };
+
+  const onDown = (ev: PointerEvent) => {
+    activePointers.add(ev.pointerId);
+    if (activePointers.size > 1) {
+      hadMultiTouch = true;
+      down = null;
+      return;
+    }
+    down = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, isTouch: ev.pointerType === "touch" };
+  };
+  const onCancel = (ev: PointerEvent) => {
+    activePointers.delete(ev.pointerId);
+    if (activePointers.size === 0) {
+      down = null;
+      hadMultiTouch = false;
+    }
+  };
   const onUp = (ev: PointerEvent) => {
-    if (!down) return;
+    activePointers.delete(ev.pointerId);
+    if (hadMultiTouch) {
+      if (activePointers.size === 0) hadMultiTouch = false;
+      down = null;
+      return;
+    }
+    if (!down || down.id !== ev.pointerId) return;
     const moved = Math.hypot(ev.clientX - down.x, ev.clientY - down.y);
+    const isTouch = down.isTouch;
     down = null;
-    if (moved > 5) return;
-    const picked = pick(ev.clientX, ev.clientY);
+    if (moved > (isTouch ? 14 : 6)) return;
+    const picked = pick(ev.clientX, ev.clientY, isTouch);
     opts.onSelect(picked ? picked.zone : null);
     if (picked) opts.onBoneTap?.(picked.zone, picked.point);
   };
@@ -333,6 +378,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const onContextRestored = () => { request(); };
   renderer.domElement.addEventListener("pointerdown", onDown);
   renderer.domElement.addEventListener("pointerup", onUp);
+  renderer.domElement.addEventListener("pointercancel", onCancel);
   renderer.domElement.addEventListener("webglcontextlost", onContextLost);
   renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
   controls.addEventListener("change", request);
@@ -406,22 +452,98 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const beaconMat = new THREE.MeshBasicMaterial({ color: 0x38d9c0, transparent: true, opacity: 0.88, depthTest: false });
   const beaconCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false });
   const beaconAxisMat = new THREE.MeshBasicMaterial({ color: 0x38d9c0, transparent: true, opacity: 0.48 });
-  owned.push(beaconMat, beaconCoreMat, beaconAxisMat);
+  const beaconHitMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+  owned.push(beaconMat, beaconCoreMat, beaconAxisMat, beaconHitMat);
 
   const beaconGroup = new THREE.Group();
   beaconGroup.visible = false;
   const beaconRingGeo = new THREE.TorusGeometry(0.45, 0.045, 12, 32);
   const beaconCoreGeo = new THREE.SphereGeometry(0.13, 14, 12);
   const beaconAxisGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.35, 10);
-  owned.push(beaconRingGeo, beaconCoreGeo, beaconAxisGeo);
+  const beaconHitGeo = new THREE.SphereGeometry(0.95, 12, 10);
+  owned.push(beaconRingGeo, beaconCoreGeo, beaconAxisGeo, beaconHitGeo);
 
   const beaconRing = new THREE.Mesh(beaconRingGeo, beaconMat);
   beaconRing.rotation.x = Math.PI / 2;
   const beaconCore = new THREE.Mesh(beaconCoreGeo, beaconCoreMat);
   const beaconAxis = new THREE.Mesh(beaconAxisGeo, beaconAxisMat);
   beaconAxis.position.y = -0.55;
-  beaconGroup.add(beaconRing, beaconCore, beaconAxis);
+  const beaconHit = new THREE.Mesh(beaconHitGeo, beaconHitMat);
+  beaconHitMesh = beaconHit;
+  beaconGroup.add(beaconRing, beaconCore, beaconAxis, beaconHit);
   toolGroup.add(beaconGroup);
+
+  const drillMarkersGroup = new THREE.Group();
+  toolGroup.add(drillMarkersGroup);
+  const drillMarkerItems: { group: T.Group; disposables: { dispose(): void }[] }[] = [];
+  const clearDrillMarkers = () => {
+    while (drillMarkerItems.length) {
+      const item = drillMarkerItems.pop()!;
+      drillMarkersGroup.remove(item.group);
+      item.disposables.forEach((d) => d.dispose());
+    }
+    request();
+  };
+  const addDrillMarker = (pos: Vec3, dir: Vec3) => {
+    if (drillMarkerItems.length >= 12) {
+      const oldest = drillMarkerItems.shift()!;
+      drillMarkersGroup.remove(oldest.group);
+      oldest.disposables.forEach((d) => d.dispose());
+    }
+    const mg = new THREE.Group();
+    mg.position.set(...pos);
+    const vDir = new THREE.Vector3(...dir);
+    const approach = vDir.lengthSq() > 1e-6 ? vDir.clone().normalize().negate() : new THREE.Vector3(0, 1, 0);
+    mg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), approach);
+    const holeGeo = new THREE.CircleGeometry(0.12, 14);
+    const rimGeo = new THREE.TorusGeometry(0.14, 0.032, 8, 18);
+    const holeMat = new THREE.MeshBasicMaterial({ color: 0x0b161a, side: THREE.DoubleSide });
+    const rimMat = new THREE.MeshBasicMaterial({ color: 0x38d9c0 });
+    const hole = new THREE.Mesh(holeGeo, holeMat);
+    hole.rotation.x = Math.PI / 2;
+    hole.position.y = 0.02;
+    const rim = new THREE.Mesh(rimGeo, rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.y = 0.025;
+    mg.add(hole, rim);
+    drillMarkersGroup.add(mg);
+    drillMarkerItems.push({ group: mg, disposables: [holeGeo, rimGeo, holeMat, rimMat] });
+    request();
+  };
+
+  type ActiveRipple = {
+    mesh: T.Mesh;
+    geo: T.BufferGeometry;
+    mat: T.MeshBasicMaterial;
+    startMs: number;
+    durationMs: number;
+  };
+  let activeRipple: ActiveRipple | null = null;
+  const disposeRipple = () => {
+    if (!activeRipple) return;
+    toolGroup.remove(activeRipple.mesh);
+    activeRipple.geo.dispose();
+    activeRipple.mat.dispose();
+    activeRipple = null;
+    request();
+  };
+  const playTapRipple = (pos: Vec3, kind: "ok" | "warn" = "ok") => {
+    disposeRipple();
+    const geo = new THREE.TorusGeometry(0.28, 0.035, 8, 24);
+    const mat = new THREE.MeshBasicMaterial({
+      color: kind === "warn" ? 0xf59e0b : 0x38d9c0,
+      transparent: true,
+      opacity: 0.95,
+      depthTest: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...pos);
+    mesh.lookAt(camera.position);
+    mesh.scale.setScalar(0.6);
+    toolGroup.add(mesh);
+    activeRipple = { mesh, geo, mat, startMs: performance.now(), durationMs: 420 };
+    request();
+  };
 
   let beaconPhase = 0;
   let tempWireGroup: T.Group | null = null;
@@ -454,10 +576,12 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const setTargetBeacon = (spec: BeaconSpec) => {
     if (!spec) {
       beaconGroup.visible = false;
+      currentBeaconPos = null;
       request();
       return;
     }
     beaconGroup.visible = true;
+    currentBeaconPos = [...spec.pos];
     beaconGroup.position.set(...spec.pos);
     const dir = new THREE.Vector3(...spec.dir);
     if (dir.lengthSq() > 1e-6) {
@@ -674,13 +798,30 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
         busy = true;
       }
     }
+    if (activeRipple) {
+      const rp = Math.min(1, (performance.now() - activeRipple.startMs) / activeRipple.durationMs);
+      activeRipple.mesh.lookAt(camera.position);
+      activeRipple.mesh.scale.setScalar(0.6 + 2.0 * rp);
+      activeRipple.mat.opacity = 0.95 * (1 - rp);
+      if (rp >= 1) {
+        disposeRipple();
+      } else {
+        busy = true;
+      }
+    }
     return busy;
   });
+
+  const setCameraLocked = (locked: boolean) => {
+    controls.enableRotate = !locked;
+    controls.enableZoom = true;
+    request();
+  };
 
   return {
     scene, entries, boneMat, steelMat,
     toGeometry, material, addEntry, removeEntry, repaintAll, request, cylinderBetween, setView, resetView,
-    setTargetBeacon, setTempWire, playInstrumentAnim,
+    setTargetBeacon, setTempWire, playInstrumentAnim, setCameraLocked, playTapRipple, addDrillMarker, clearDrillMarkers,
     /** Registra una función que se llama en cada cuadro; si devuelve true se vuelve a dibujar. */
     addTicker(fn: () => boolean) { tickers.push(fn); },
     setSelected(zone: string | null) { selected = zone; repaintAll(); },
@@ -719,8 +860,11 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
       observer.disconnect();
       disposeToolAnim();
       disposeTempWire();
+      disposeRipple();
+      clearDrillMarkers();
       renderer.domElement.removeEventListener("pointerdown", onDown);
       renderer.domElement.removeEventListener("pointerup", onUp);
+      renderer.domElement.removeEventListener("pointercancel", onCancel);
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       controls.dispose();
@@ -748,6 +892,10 @@ export type SceneController = {
   setTargetBeacon?(spec: BeaconSpec): void;
   setTempWire?(spec: TempWireSpec): void;
   playInstrumentAnim?(spec: ToolAnimSpec): void;
+  setCameraLocked?(locked: boolean): void;
+  playTapRipple?(pos: Vec3, kind?: "ok" | "warn"): void;
+  addDrillMarker?(pos: Vec3, dir: Vec3): void;
+  clearDrillMarkers?(): void;
   dispose(): void;
 };
 export type SceneCallbacks = {

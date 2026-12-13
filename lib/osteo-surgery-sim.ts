@@ -27,9 +27,41 @@ export interface SurgicalTool {
   shortName: string;
   category: SurgicalToolCategory;
   role: string;
+  howToUse: string;
+  biomechanicalEffect: string;
+  commonMistake: string;
   tip: string;
   spec: string;
 }
+
+export interface SimulatorGuideStep {
+  number: number;
+  title: string;
+  detail: string;
+}
+
+export const SIMULATOR_GUIDE_STEPS: SimulatorGuideStep[] = [
+  {
+    number: 1,
+    title: "Elige región y domina la cámara táctil",
+    detail: "Arrastra con 1 dedo para rotar, pellizca con 2 dedos para hacer zoom o pulsa «Fijar cámara» cuando necesites tocar el hueso sin mover la vista.",
+  },
+  {
+    number: 2,
+    title: "Toma un instrumento y lee qué hace",
+    detail: "Al seleccionar una herramienta en la bandeja, verás su función clínica, cómo aplicarla en el 3D, su efecto biomecánico y el error frecuente a evitar.",
+  },
+  {
+    number: 3,
+    title: "Aplica sobre el hueso o marcador luminoso 3D",
+    detail: "Toca el marcador verde cian en «Cirugía guiada» o cualquier zona en «Práctica libre» para ver animaciones reales, túneles marcados, lecturas en mm y vibración táctil.",
+  },
+  {
+    number: 4,
+    title: "Verifica con Arco en C y evalúa lo aprendido",
+    detail: "Activa Rayos X para comprobar el centrado intramedular o subcondral de los tornillos, y consolida tu aprendizaje en Casos, Principios AO y Quiz.",
+  },
+];
 
 export type ActionEffect =
   | "reduce"
@@ -71,6 +103,9 @@ export const SURGICAL_TOOLS: Record<SurgicalToolId, SurgicalTool> = {
     shortName: "Pinza",
     category: "reduccion",
     role: "Restituir la longitud, rotación y contacto cortical de los fragmentos.",
+    howToUse: "Toma la pinza y toca el foco desplazado para cerrar los fragmentos hasta lograr contacto anatómico (100 %).",
+    biomechanicalEffect: "Devuelve el brazo de palanca óseo y elimina brechas antes de fijar con placa o clavo.",
+    commonMistake: "Fijar sin reducir primero: deja deformidad residual, diástasis y sobrecarga sobre el implante.",
     tip: "Aplica compresión perpendicular al trazo evitando atrapar tendones o vasos.",
     spec: "Acero inoxidable quirúrgico · cremallera de bloqueo progresivo",
   },
@@ -80,6 +115,9 @@ export const SURGICAL_TOOLS: Record<SurgicalToolId, SurgicalTool> = {
     shortName: "K-wire",
     category: "fijacion_temporal",
     role: "Mantener la reducción provisional o guiar implantes canulados.",
+    howToUse: "Toca la estiloides, cabeza o punto de entrada óseo para insertar la aguja guía provisional en 3D.",
+    biomechanicalEffect: "Estabiliza el fragmento sin interferir con la huella definitiva donde se colocará la placa.",
+    commonMistake: "Colocar el K-wire en el centro exacto de la cara donde luego irá la placa anatómica.",
     tip: "Usa bajas RPM con irrigación continua para evitar necrosis térmica cortical.",
     spec: "1.6 mm × 150 mm · punta trocar de doble bisel (HECAM 09-0211)",
   },
@@ -89,6 +127,9 @@ export const SURGICAL_TOOLS: Record<SurgicalToolId, SurgicalTool> = {
     shortName: "Implante",
     category: "implante",
     role: "Posicionar la osteosíntesis definitiva moldeada al contorno anatómico.",
+    howToUse: "Con el hueso alineado, toca el segmento anatómico para asentar la placa, clavo o copa Volia.",
+    biomechanicalEffect: "Reparte o puentea las cargas axiales y rotacionales en estabilidad absoluta o relativa.",
+    commonMistake: "Elegir una placa o clavo mal posicionado que invada la articulación o irrite tendones.",
     tip: "Verifica alineación axial y distancia articular antes de colocar el primer tornillo.",
     spec: "Titanio grado médico Ti-6Al-4V / acero 316LVM según línea clínica",
   },
@@ -98,6 +139,9 @@ export const SURGICAL_TOOLS: Record<SurgicalToolId, SurgicalTool> = {
     shortName: "Broca + guía",
     category: "perforacion",
     role: "Labrar el túnel bicortical o de bloqueo coaxial a través de la camisa guía.",
+    howToUse: "Toca el orificio o zona cortical indicada para perforar y dejar marcado el túnel de entrada en el hueso.",
+    biomechanicalEffect: "Crea un lecho cilíndrico coaxial exacto para el núcleo del tornillo sin astillar la cortical.",
+    commonMistake: "Perforar sin guía roscada o avanzar en exceso hacia la cortical opuesta dañando tendones o vasos.",
     tip: "Enrosca firmemente la guía bloqueada antes de perforar para respetar el ángulo nominal.",
     spec: "Broca calibrada 2.0 / 2.5 / 3.2 mm con tope y camisa roscada",
   },
@@ -107,6 +151,9 @@ export const SURGICAL_TOOLS: Record<SurgicalToolId, SurgicalTool> = {
     shortName: "Medidor",
     category: "medicion",
     role: "Medir la longitud exacta bicortical o subcondral del tornillo.",
+    howToUse: "Toca sobre el túnel recién perforado para obtener la lectura clínica exacta en milímetros.",
+    biomechanicalEffect: "Garantiza agarre completo de la segunda cortical sin protrusión peligrosa en partes blandas.",
+    commonMistake: "Usar un tornillo demasiado largo en metáfisis o radio distal (riesgo de rotura tendinosa o dolor articular).",
     tip: "Engancha la uña distal en la segunda cortical y lee en mm sin exceder hacia partes blandas.",
     spec: "Rango 10–110 mm · lectura directa desde la cabeza de la placa",
   },
@@ -116,6 +163,9 @@ export const SURGICAL_TOOLS: Record<SurgicalToolId, SurgicalTool> = {
     shortName: "Atornillador",
     category: "atornillado",
     role: "Insertar y bloquear tornillos corticales o de estabilidad angular.",
+    howToUse: "Toca el implante para roscar el tornillo bloqueado, retirar las agujas provisionales y consolidar la fijación.",
+    biomechanicalEffect: "Crea un montaje de ángulo fijo (placa + tornillo como fijador interno) resistente al colapso.",
+    commonMistake: "Apretar en frío cruzando las roscas o sin limitador de torque hasta fusionar el titanio.",
     tip: "Inicia manualmente hasta sentir el encaje de roscas y detente al clic del limitador de torque.",
     spec: "Limitador de par calibrado 1.5 – 4.0 Nm según diámetro del tornillo",
   },
@@ -125,6 +175,9 @@ export const SURGICAL_TOOLS: Record<SurgicalToolId, SurgicalTool> = {
     shortName: "Medidor / Raspa",
     category: "medicion",
     role: "Calibrar el diámetro del canal, cabeza protésica o limpiar el foco de fractura.",
+    howToUse: "Toca el acetábulo, cuello o canal óseo para calibrar tamaño y preparar hueso esponjoso receptor.",
+    biomechanicalEffect: "Asegura ajuste press-fit y centro de rotación fisiológico antes de impactar el implante final.",
+    commonMistake: "Sobrefresar el lecho esponjoso o perder la anteversión e inclinación de seguridad.",
     tip: "Valora el ajuste axial estable antes de implantar componentes definitivos.",
     spec: "Instrumental de prueba y preparación canal / foco",
   },
@@ -134,6 +187,9 @@ export const SURGICAL_TOOLS: Record<SurgicalToolId, SurgicalTool> = {
     shortName: "Arco en C",
     category: "imagen",
     role: "Confirmar reducción anatómica, longitud de tornillos y ausencia de penetración articular.",
+    howToUse: "Toca el hueso con el Arco en C para activar la vista de Fluoroscopia (Rayos X) y auditar los implantes internos.",
+    biomechanicalEffect: "Permite validar dinámicamente que ningún perno invada la articulación o el espacio claro medial.",
+    commonMistake: "Tomar una sola proyección AP y dar por buena la cirugía sin verificar el perfil lateral ni tangencial.",
     tip: "Realiza siempre proyecciones ortogonales (AP, lateral u oblicuas de perfilado articular).",
     spec: "Fluoroscopia intraoperatoria baja dosis · control multiplanar",
   },

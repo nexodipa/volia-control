@@ -159,6 +159,10 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     setTargetBeacon: stage.setTargetBeacon,
     setTempWire: stage.setTempWire,
     playInstrumentAnim: stage.playInstrumentAnim,
+    setCameraLocked: stage.setCameraLocked,
+    playTapRipple: stage.playTapRipple,
+    addDrillMarker: stage.addDrillMarker,
+    clearDrillMarkers: stage.clearDrillMarkers,
     dispose: stage.dispose,
   };
 };

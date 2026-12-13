@@ -5590,20 +5590,21 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 .atlas-learning-progress { display: flex; flex-wrap: wrap; gap: 6px 16px; width: 100%; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--muted); font-size: .8rem; }
 .atlas-learning-progress b { color: var(--ink); }
 .atlas-regions { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
-.atlas-regions button { border: 1px solid #b9c9c5; background: #fff; border-radius: 999px; padding: 6px 14px; font-size: .84rem; cursor: pointer; color: var(--ink); }
+.atlas button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.atlas-regions button { border: 1px solid #b9c9c5; background: #fff; border-radius: 999px; padding: 7px 14px; min-height: 42px; font-size: .84rem; cursor: pointer; color: var(--ink); }
 .atlas-regions button.active { background: #c92a3a; border-color: #c92a3a; color: #fff; }
 .atlas-stage { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, .9fr); gap: 16px; align-items: start; }
 .atlas-viewer { position: relative; border-radius: 14px; overflow: hidden; background: radial-gradient(circle at 50% 42%, #232a2d 0%, #121618 100%); border: 1px solid #0c0f10; }
 .atlas-canvas { height: min(72vh, 640px); min-height: 380px; width: 100%; }
 .atlas-overlay { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: #d9dfe2; font-size: .92rem; background: rgba(21, 25, 27, .82); }
 .atlas-views { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 4px; }
-.atlas-views button { background: rgba(255,255,255,.1); color: #e8ecee; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; padding: 5px 10px; font-size: .78rem; cursor: pointer; }
+.atlas-views button { background: rgba(255,255,255,.1); color: #e8ecee; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; padding: 6px 11px; min-height: 36px; font-size: .78rem; cursor: pointer; }
 .atlas-views button.active { background: #c92a3a; border-color: #c92a3a; color: #fff; }
 .atlas-hint { position: absolute; left: 10px; right: 10px; bottom: 10px; color: #aeb7bb; font-size: .76rem; text-align: center; pointer-events: none; }
 .atlas-hint.on { color: #fff; font-size: .9rem; font-weight: 600; }
 .atlas-panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; min-width: 0; }
 .atlas-tabs { display: flex; border-bottom: 1px solid var(--line); overflow-x: auto; }
-.atlas-tabs button { flex: 1 0 auto; padding: 11px 10px; background: none; border: 0; border-bottom: 3px solid transparent; font-size: .85rem; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.atlas-tabs button { flex: 1 0 auto; padding: 11px 12px; min-height: 42px; background: none; border: 0; border-bottom: 3px solid transparent; font-size: .85rem; font-weight: 600; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .atlas-tabs button.active { color: var(--ink); border-bottom-color: #c92a3a; }
 .atlas-body { padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-height: min(72vh, 640px); overflow-y: auto; }
 .atlas-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; background: #fbfcfc; }
@@ -5708,7 +5709,7 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 }
 .atlas-reduction-bar label { display: flex; justify-content: space-between; align-items: center; }
 .atlas-reduction-bar input[type="range"],
-.atlas-lab-meter input[type="range"] { width: 100%; accent-color: #c92a3a; cursor: pointer; }
+.atlas-lab-meter input[type="range"] { width: 100%; height: 28px; accent-color: #c92a3a; cursor: pointer; }
 
 .atlas-lab-card h3 { margin: 0; }
 .atlas-diff {
@@ -5761,7 +5762,7 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
     linear-gradient(to bottom, transparent calc(50% - .5px), rgba(92, 225, 230, .14) 50%, transparent calc(50% + .5px));
 }
 .atlas-carm-overlay span {
-  position: absolute; right: 12px; bottom: 12px;
+  position: absolute; right: 12px; top: 94px;
   font-size: .68rem; font-weight: 700; letter-spacing: .08em;
   color: rgba(137, 224, 234, .75); background: rgba(5, 9, 13, .65);
   padding: 2px 7px; border-radius: 5px; border: 1px solid rgba(92, 225, 230, .22);
@@ -5773,7 +5774,7 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 .atlas-viewer.tool-armed canvas { cursor: crosshair; }
 
 .atlas-tool-pill {
-  position: absolute; left: 10px; top: 52px; z-index: 6;
+  position: absolute; left: 10px; top: 94px; z-index: 6;
   display: flex; align-items: center; gap: 8px;
   background: rgba(10, 44, 40, .88); color: #d8faf3;
   border: 1px solid rgba(56, 217, 192, .45); border-radius: 999px;
@@ -5805,7 +5806,7 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 }
 .atlas-tool-btn {
   position: relative; display: grid; justify-items: center; align-content: center; gap: 4px;
-  padding: 9px 6px 8px; border-radius: 10px; border: 1px solid #cad7d4;
+  min-height: 62px; padding: 10px 6px 8px; border-radius: 10px; border: 1px solid #cad7d4;
   background: #fff; color: #1f3330; cursor: pointer; transition: all .15s ease;
 }
 .atlas-tool-btn:hover:not(:disabled) { border-color: #0b7a6c; background: #eff8f6; }
@@ -5837,7 +5838,7 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 
 .atlas-submode-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .atlas-submode-bar button {
-  flex: 1 1 140px; padding: 6px 10px; border-radius: 8px; border: 1px solid #c5d4d1;
+  flex: 1 1 140px; min-height: 42px; padding: 7px 10px; border-radius: 8px; border: 1px solid #c5d4d1;
   background: #f5f9f8; color: #1b3633; font-size: .78rem; font-weight: 600; cursor: pointer;
 }
 .atlas-submode-bar button.active { background: #0d5e53; color: #fff; border-color: #09453d; }
@@ -5880,3 +5881,51 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 .atlas-req-ico { width: 32px; height: 32px; color: #0d5e53; }
 .atlas-surgery-tool-req strong { display: block; font-size: .8rem; color: #0c473f; }
 .atlas-surgery-tool-req small { display: block; margin-top: 2px; font-size: .74rem; color: #2f4d49; }
+
+.atlas-canvas-toast {
+  position: absolute; left: 10px; right: 10px; bottom: 44px; z-index: 7;
+  display: grid; gap: 2px; padding: 8px 12px; border-radius: 10px;
+  background: rgba(11, 34, 30, .92); color: #e8faf6;
+  border: 1px solid rgba(56, 217, 192, .45); backdrop-filter: blur(6px);
+  font-size: .78rem; pointer-events: none;
+}
+.atlas-canvas-toast.warn {
+  background: rgba(58, 34, 8, .92); color: #fff4df;
+  border-color: rgba(245, 158, 11, .55);
+}
+.atlas-canvas-toast.info {
+  background: rgba(16, 40, 62, .92); color: #e3f2fd;
+  border-color: rgba(96, 165, 250, .5);
+}
+.atlas-canvas-toast strong { font-size: .8rem; }
+
+.atlas-tools-progress { display: grid; gap: 4px; }
+.atlas-tools-progress-text { display: flex; justify-content: space-between; font-size: .74rem; color: #2a4743; }
+.atlas-tools-progress-bar { height: 6px; border-radius: 999px; background: #dde8e6; overflow: hidden; }
+.atlas-tools-progress-bar span { display: block; height: 100%; background: linear-gradient(90deg, #0d5e53, #24bfa5); transition: width .2s ease; }
+
+.atlas-tool-btn.done { border-color: #97d3c7; background: #f8fcfb; }
+.atlas-tool-badge.done { background: #dff4ee; color: #0c5d50; }
+
+.atlas-tool-grid-details {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px;
+}
+@media (max-width: 600px) {
+  .atlas-tool-grid-details { grid-template-columns: 1fr; }
+}
+.atlas-tool-grid-details > div {
+  background: #f6faf9; border: 1px solid #dfeae7; border-radius: 8px; padding: 6px 8px;
+}
+.atlas-tool-grid-details span {
+  display: block; font-size: .68rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .03em; color: #0d5e53; margin-bottom: 2px;
+}
+.atlas-tool-grid-details p { font-size: .75rem; line-height: 1.35; }
+.atlas-tool-grid-details .atlas-tool-mistake { background: #fff9ef; border-color: #f0d7a7; }
+.atlas-tool-grid-details .atlas-tool-mistake span { color: #8c5300; }
+
+.atlas-guide-card { background: #f2faf8; border-color: #9ed7cb; }
+.atlas-guide-list { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 8px; }
+.atlas-guide-list li { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: start; }
+.atlas-guide-list li strong { display: block; font-size: .82rem; color: #10322e; }
+.atlas-guide-list li small { display: block; font-size: .76rem; color: #2f4d49; line-height: 1.4; }

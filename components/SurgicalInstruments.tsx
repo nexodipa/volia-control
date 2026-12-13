@@ -92,17 +92,20 @@ export function SurgicalToolIcon({ toolId, className = "" }: { toolId: SurgicalT
 export function InstrumentTray({
   selectedTool,
   expectedTool,
+  usedTools,
   onSelectTool,
   mode,
   disabled = false,
 }: {
   selectedTool: SurgicalToolId | null;
   expectedTool?: SurgicalToolId;
+  usedTools?: Set<SurgicalToolId>;
   onSelectTool: (toolId: SurgicalToolId | null) => void;
   mode: "guided" | "free";
   disabled?: boolean;
 }) {
   const activeTool = selectedTool ? SURGICAL_TOOLS[selectedTool] : null;
+  const testedCount = usedTools ? TOOL_ORDER.filter((id) => usedTools.has(id)).length : 0;
 
   return (
     <section className="atlas-tray-wrap" aria-label="Bandeja de instrumental quirúrgico">
@@ -114,18 +117,28 @@ export function InstrumentTray({
           </button>
         )}
       </div>
+      <div className="atlas-tools-progress">
+        <div className="atlas-tools-progress-text">
+          <span>Instrumentos probados</span>
+          <b>{testedCount}/{TOOL_ORDER.length}</b>
+        </div>
+        <div className="atlas-tools-progress-bar" aria-hidden="true">
+          <span style={{ width: `${Math.round((testedCount / TOOL_ORDER.length) * 100)}%` }} />
+        </div>
+      </div>
       <div className="atlas-tray" role="group" aria-label="Instrumentos quirúrgicos disponibles">
         {TOOL_ORDER.map((id) => {
           const tool = SURGICAL_TOOLS[id];
           const isSelected = selectedTool === id;
           const isExpected = mode === "guided" && expectedTool === id && !isSelected;
+          const isDone = Boolean(usedTools?.has(id)) && !isSelected && !isExpected;
           return (
             <button
               key={id}
               type="button"
               disabled={disabled}
               aria-pressed={isSelected}
-              className={`atlas-tool-btn${isSelected ? " active" : ""}${isExpected ? " expected" : ""}`}
+              className={`atlas-tool-btn${isSelected ? " active" : ""}${isExpected ? " expected" : ""}${isDone ? " done" : ""}`}
               onClick={() => onSelectTool(isSelected ? null : id)}
               title={`${tool.name} — ${tool.role}`}
             >
@@ -133,15 +146,35 @@ export function InstrumentTray({
               <span className="atlas-tool-name">{tool.shortName}</span>
               {isExpected && <span className="atlas-tool-badge">Siguiente</span>}
               {isSelected && <span className="atlas-tool-badge held">En mano</span>}
+              {isDone && <span className="atlas-tool-badge done" aria-label="Instrumento probado">✓</span>}
             </button>
           );
         })}
       </div>
       {activeTool && (
         <div className="atlas-tool-info">
-          <strong>{activeTool.name}</strong>
-          <p>{activeTool.role}</p>
-          <small>{activeTool.tip} · {activeTool.spec}</small>
+          <div className="atlas-card-head">
+            <strong>{activeTool.name}</strong>
+            <small>{activeTool.spec}</small>
+          </div>
+          <div className="atlas-tool-grid-details">
+            <div>
+              <span>¿Qué hace?</span>
+              <p>{activeTool.role}</p>
+            </div>
+            <div>
+              <span>Cómo usarlo en el 3D</span>
+              <p>{activeTool.howToUse}</p>
+            </div>
+            <div>
+              <span>Efecto en el hueso</span>
+              <p>{activeTool.biomechanicalEffect}</p>
+            </div>
+            <div className="atlas-tool-mistake">
+              <span>Evita este error</span>
+              <p>{activeTool.commonMistake}</p>
+            </div>
+          </div>
         </div>
       )}
     </section>
