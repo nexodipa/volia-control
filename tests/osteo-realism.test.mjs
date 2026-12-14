@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { radiusWhole } from "../lib/osteo-geometry.ts";
 import { clavicleWhole } from "../lib/osteo-clavicle-geometry.ts";
 import {
-  boneNoise3D, classifyBoneSurface, computeBoneUVs, weldSmoothNormals,
+  boneNoise3D, classifyBoneSurface, computeBoneUVs, heightToNormalRGBA, weldSmoothNormals,
 } from "../components/osteo-textures.ts";
 
 test("boneNoise3D es determinista, finito y acotado en [0, 1]", () => {
@@ -84,4 +84,29 @@ test("weldSmoothNormals genera normales unitarias suaves y soporta coordenadas g
   }
   assert.ok(Math.abs(out[0] - out[3]) < 1e-6 && Math.abs(out[2] - out[5]) < 1e-6, "costura con coord > 100 soldada");
   assert.ok(Math.abs(out[8] - 1) < 1e-6 && Math.abs(out[6]) < 1e-6, "vértice separado sin colisión de clave");
+});
+
+test("heightToNormalRGBA genera normales RGB planas y de pendiente válidas en espacio tangente", () => {
+  const flat = new Uint8Array(4 * 4).fill(128);
+  const flatRgba = heightToNormalRGBA(flat, 4, 2.2);
+  assert.equal(flatRgba.length, 4 * 4 * 4);
+  for (let i = 0; i < flatRgba.length; i += 4) {
+    assert.equal(flatRgba[i], 128);
+    assert.equal(flatRgba[i + 1], 128);
+    assert.equal(flatRgba[i + 2], 255);
+    assert.equal(flatRgba[i + 3], 255);
+  }
+
+  // Rampa ascendente hacia +X: el componente R debe inclinarse por debajo de 128 en el centro.
+  const slope = new Uint8Array([
+    40, 100, 160, 220,
+    40, 100, 160, 220,
+    40, 100, 160, 220,
+    40, 100, 160, 220,
+  ]);
+  const slopeRgba = heightToNormalRGBA(slope, 4, 2.2);
+  const centerIdx = (1 * 4 + 1) * 4;
+  assert.ok(slopeRgba[centerIdx] < 128, `esperado R < 128 en pendiente +X, recibido ${slopeRgba[centerIdx]}`);
+  assert.equal(slopeRgba[centerIdx + 1], 128);
+  assert.equal(slopeRgba[centerIdx + 3], 255);
 });

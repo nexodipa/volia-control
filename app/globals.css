@@ -5929,3 +5929,35 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 .atlas-guide-list li { display: grid; grid-template-columns: 24px 1fr; gap: 8px; align-items: start; }
 .atlas-guide-list li strong { display: block; font-size: .82rem; color: #10322e; }
 .atlas-guide-list li small { display: block; font-size: .76rem; color: #2f4d49; line-height: 1.4; }
+
+.atlas-measure-hud {
+  position: absolute; left: 10px; top: 94px; z-index: 7;
+  display: flex; align-items: center; gap: 8px;
+  background: rgba(34, 24, 6, .9); color: #fff4df;
+  border: 1px solid rgba(245, 158, 11, .55); border-radius: 999px;
+  padding: 5px 10px; font-size: .76rem; backdrop-filter: blur(6px);
+}
+.atlas-measure-hud button {
+  background: rgba(255, 255, 255, .15); color: #fff; border: 0;
+  border-radius: 999px; padding: 2px 8px; font-size: .72rem; cursor: pointer;
+}
+
+.atlas-risk-legend { background: #fffbf7; border-color: #ebc9b4; }
+.atlas-risk-legend ul { list-style: none; padding: 0; margin: 4px 0 0; display: grid; gap: 8px; }
+.atlas-risk-legend li { display: grid; grid-template-columns: 12px 1fr; gap: 8px; align-items: start; }
+.atlas-risk-legend strong { display: block; font-size: .8rem; color: #1f2a29; }
+.atlas-risk-legend small { display: block; font-size: .74rem; color: #52423b; line-height: 1.35; }
+.atlas-risk-dot { width: 10px; height: 10px; border-radius: 50%; margin-top: 4px; }
+.atlas-risk-dot.artery { background: #c92a3a; }
+.atlas-risk-dot.nerve { background: #eab308; }
+.atlas-risk-dot.tendon { background: #dcd7c9; border: 1px solid #8c8575; }
+
+.atlas-score-card { background: #eefaf6; border-color: #7acbb7; }
+.atlas-score-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 4px 0;
+}
+.atlas-score-grid > div {
+  background: #fff; border: 1px solid #cce7df; border-radius: 8px; padding: 6px 8px;
+}
+.atlas-score-grid span { display: block; font-size: .68rem; color: var(--muted); text-transform: uppercase; }
+.atlas-score-grid b { font-size: .88rem; color: #0b4f44; }

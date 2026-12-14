@@ -10,6 +10,8 @@ import {
 } from "../lib/osteo-catalog";
 import { OSTEO_LABS, labsForRegion, type OsteoLabCase } from "../lib/osteo-labs";
 import { DIAMETER_GUIDE, PLATE_FUNCTIONS, SCREW_TYPES, STABILITY_CONCEPTS, TRAINING_FLASHCARDS } from "../lib/osteo-principles";
+import { risksForRegion } from "../lib/osteo-anatomy-risk";
+import { playSurgicalSound } from "../lib/osteo-sound";
 import {
   procedureForRegion, SIMULATOR_GUIDE_STEPS, SURGICAL_TOOLS, type SurgicalToolId, type SurgeryStep,
 } from "../lib/osteo-surgery-sim";
@@ -47,9 +49,16 @@ const SCENES: Record<SceneId, () => Promise<{ createScene: SceneFactory }>> = {
 const PAGE = 40;
 const PROGRESS_KEY = "volia-osteo-learning-progress-v1";
 const USED_TOOLS_KEY = "volia-osteo-used-tools-v1";
+const SOUND_KEY = "volia-osteo-sound-v1";
 
 type RegionProgress = { lessons: string[]; bestQuiz: number | null; labs?: string[]; surgeries?: string[] };
 type LearningProgress = Record<string, RegionProgress>;
+const loadSoundPref = (): boolean => {
+  if (typeof window === "undefined") return true;
+  try {
+    return localStorage.getItem(SOUND_KEY) !== "0";
+  } catch { return true; }
+};
 const loadLearningProgress = (): LearningProgress => {
   if (typeof window === "undefined") return {};
   try {
@@ -133,6 +142,13 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const [surgeryReadouts, setSurgeryReadouts] = useState<string[]>([]);
   const [cameraLocked, setCameraLocked] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [showRisks, setShowRisks] = useState(false);
+  const [measureMode, setMeasureMode] = useState(false);
+  const [measurePoints, setMeasurePoints] = useState<Vec3[]>([]);
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(loadSoundPref);
+  const [surgeryMistakes, setSurgeryMistakes] = useState(0);
+  const [surgerySeconds, setSurgerySeconds] = useState(0);
+  const [surgeryScore, setSurgeryScore] = useState<{ pct: number; seconds: number; mistakes: number; rank: string } | null>(null);
   const [usedToolsList, setUsedToolsList] = useState<SurgicalToolId[]>(loadUsedTools);
   const [canvasToast, setCanvasToast] = useState<{ kind: "ok" | "warn" | "info"; title: string; detail: string } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -165,11 +181,44 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
     setCanvasToast({ kind, title, detail });
     toastTimerRef.current = setTimeout(() => { setCanvasToast(null); }, 4500);
   };
+  useEffect(() => {
+    if (!surgeryStarted || surgeryScore !== null) return;
+    const id = setInterval(() => {
+      setSurgerySeconds((s) => s + 1);
+    }, 1000);
+    return () => clearInterval(id);
+  }, [surgeryStarted, surgeryScore]);
   useEffect(() => () => { if (toastTimerRef.current) clearTimeout(toastTimerRef.current); }, []);
 
   const selectTool = (toolId: SurgicalToolId | null) => {
     setSelectedTool(toolId);
-    if (toolId) haptic(14);
+    if (toolId) {
+      haptic(14);
+      playSurgicalSound("tap", soundEnabled);
+    }
+  };
+  const toggleSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      try { localStorage.setItem(SOUND_KEY, next ? "1" : "0"); } catch { /* Ignora si no hay espacio. */ }
+      if (next) playSurgicalSound("tap", true);
+      return next;
+    });
+  };
+  const toggleMeasureMode = () => {
+    setMeasurePoints([]);
+    scene.current?.setMeasureSegment?.(null, null);
+    setMeasureMode((prev) => {
+      const next = !prev;
+      if (next) {
+        showToast("info", "Regla calibradora 3D activa", "Toca dos puntos en el hueso para medir en milímetros.");
+      }
+      return next;
+    });
+  };
+  const clearMeasure = () => {
+    setMeasurePoints([]);
+    scene.current?.setMeasureSegment?.(null, null);
   };
 
   const regionProgress = learningProgress[regionId] ?? { lessons: [], bestQuiz: null, labs: [] };
@@ -241,6 +290,8 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
         controller.setRenderMode(renderMode);
         controller.setBoneTranslucent(boneTranslucent);
         controller.setAutoRotate(autoRotate);
+        controller.setRiskStructures?.(risksForRegion(sceneId));
+        controller.setRiskVisible?.(showRisks);
         const pending = pendingSceneSync.current;
         if (pending) {
           controller.setFracture(pending.fractureId);
@@ -263,6 +314,7 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   useEffect(() => { scene.current?.setBoneTranslucent(boneTranslucent); }, [boneTranslucent, status]);
   useEffect(() => { scene.current?.setAutoRotate(autoRotate); }, [autoRotate, status]);
   useEffect(() => { scene.current?.setCameraLocked?.(cameraLocked); }, [cameraLocked, status]);
+  useEffect(() => { scene.current?.setRiskVisible?.(showRisks); }, [showRisks, status]);
 
   // Portafolio Volia (85 KB de sistemas) se carga solo al abrir la pestaña Volia.
   useEffect(() => {
@@ -323,10 +375,14 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
     setSelectedTool(null);
     setSurgeryFeedback(null);
     setSurgeryReadouts([]);
+    setSurgeryScore(null);
+    setSurgeryMistakes(0);
+    setMeasurePoints([]);
     setCanvasToast(null);
     scene.current?.setTargetBeacon?.(null);
     scene.current?.setTempWire?.(null);
     scene.current?.clearDrillMarkers?.();
+    scene.current?.setMeasureSegment?.(null, null);
   };
 
   const pickFracture = (id: string) => {
@@ -408,6 +464,14 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const regionLabs = labsForRegion(regionId);
   const reduced = reductionPct >= 95;
   const procedure = procedureForRegion(reg.sceneId);
+  const regionRisks = risksForRegion(reg.sceneId);
+  const measuredDistanceMm = measurePoints.length === 2
+    ? (Math.hypot(
+        measurePoints[1][0] - measurePoints[0][0],
+        measurePoints[1][1] - measurePoints[0][1],
+        measurePoints[1][2] - measurePoints[0][2],
+      ) * 10).toFixed(1)
+    : null;
   const currentSurgeryStep = surgeryStarted && surgeryStepIdx < procedure.steps.length ? procedure.steps[surgeryStepIdx] : null;
   const regionSurgeryDone = Boolean(regionProgress.surgeries?.includes(reg.sceneId));
 
@@ -416,6 +480,9 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
     setSurgeryMode("guided");
     setSurgeryStarted(true);
     setSurgeryStepIdx(0);
+    setSurgeryMistakes(0);
+    setSurgerySeconds(0);
+    setSurgeryScore(null);
     setSelectedTool(null);
     setSurgeryReadouts([]);
     setZone(null);
@@ -440,7 +507,11 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
     markToolUsed(stepDef.toolId);
     scene.current?.playTapRipple?.(pos, "ok");
     haptic([18, 28, 28]);
+    playSurgicalSound(stepDef.toolId, soundEnabled);
     scene.current?.playInstrumentAnim?.({ tool: stepDef.toolId, pos, dir });
+    if (stepDef.toolId === "drill" || stepDef.toolId === "kwire" || stepDef.toolId === "caliper") {
+      scene.current?.playBoneChips?.(pos, dir);
+    }
     if (stepDef.actionEffect === "drill_pilot" || stepDef.toolId === "drill") {
       scene.current?.addDrillMarker?.(pos, dir);
     }
@@ -489,13 +560,18 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
       );
     } else {
       markSurgeryComplete(reg.sceneId);
+      const elapsedSec = Math.max(1, surgerySeconds);
+      const pct = Math.max(40, 100 - surgeryMistakes * 12);
+      const rank = pct >= 90 ? "Cirujano Experto" : pct >= 70 ? "Aprobado" : "En formación";
+      setSurgeryScore({ pct, seconds: elapsedSec, mistakes: surgeryMistakes, rank });
+      playSurgicalSound("complete", soundEnabled);
       const doneText = `¡Cirugía 3D completada! Osteosíntesis de ${reg.label} estabilizada y verificada.`;
       setSurgeryFeedback({
         kind: "ok",
         text: doneText,
         readout: stepDef.measurementReadout,
       });
-      showToast("ok", "¡Cirugía completada!", doneText);
+      showToast("ok", "¡Cirugía completada!", `${rank} · ${pct}% de precisión en ${elapsedSec} s`);
     }
   };
 
@@ -514,11 +590,28 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
 
   useEffect(() => {
     onSceneSelectRef.current = (z) => {
-      if (tab === "quirofano" || selectedTool) return;
+      if (tab === "quirofano" || selectedTool || measureMode) return;
       setZone(z);
       if (z) setTab("explorar");
     };
     onBoneTapRef.current = (tappedZone, point) => {
+      if (measureMode) {
+        const nextPts = measurePoints.length >= 2 ? [point] : [...measurePoints, point];
+        setMeasurePoints(nextPts);
+        scene.current?.setMeasureSegment?.(nextPts[0], nextPts[1] ?? null);
+        scene.current?.playTapRipple?.(point, "ok");
+        haptic(18);
+        playSurgicalSound("measure", soundEnabled);
+        if (nextPts.length === 2) {
+          const mm = (Math.hypot(
+            nextPts[1][0] - nextPts[0][0],
+            nextPts[1][1] - nextPts[0][1],
+            nextPts[1][2] - nextPts[0][2],
+          ) * 10).toFixed(1);
+          showToast("ok", `Distancia medida: ${mm} mm`, "Referencia calibrada sobre el modelo 3D.");
+        }
+        return;
+      }
       if (tab !== "quirofano") return;
       if (surgeryMode === "free" || (!surgeryStarted && selectedTool)) {
         if (!surgeryStarted && selectedTool && surgeryMode === "guided") {
@@ -532,7 +625,11 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
         markToolUsed(selectedTool);
         scene.current?.playTapRipple?.(point, "ok");
         haptic([18, 28, 28]);
+        playSurgicalSound(selectedTool, soundEnabled);
         scene.current?.playInstrumentAnim?.({ tool: selectedTool, pos: point, dir });
+        if (selectedTool === "drill" || selectedTool === "kwire" || selectedTool === "caliper") {
+          scene.current?.playBoneChips?.(point, dir);
+        }
         const toolMeta = SURGICAL_TOOLS[selectedTool];
         if (selectedTool === "clamp") {
           updateReductionPct(100);
@@ -579,14 +676,17 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
         const msg = `Primero toma «${SURGICAL_TOOLS[currentSurgeryStep.toolId].shortName}» de la bandeja quirúrgica.`;
         scene.current?.playTapRipple?.(point, "warn");
         haptic([35, 25, 35]);
+        playSurgicalSound("warn", soundEnabled);
         setSurgeryFeedback({ kind: "warn", text: msg });
         showToast("warn", "Falta seleccionar herramienta", msg);
         return;
       }
       if (selectedTool !== currentSurgeryStep.toolId) {
         const msg = `Tienes «${SURGICAL_TOOLS[selectedTool].shortName}». Para el paso ${currentSurgeryStep.stepNumber} necesitas «${SURGICAL_TOOLS[currentSurgeryStep.toolId].name}».`;
+        setSurgeryMistakes((m) => m + 1);
         scene.current?.playTapRipple?.(point, "warn");
         haptic([35, 25, 35]);
+        playSurgicalSound("warn", soundEnabled);
         setSurgeryFeedback({ kind: "warn", text: msg });
         showToast("warn", "Otro instrumento requerido", msg);
         return;
@@ -598,8 +698,10 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
       );
       if (tappedZone !== "beacon-target" && currentSurgeryStep.toolId !== "carm" && dist > 5.0) {
         const msg = `Apunta cerca del marcador verde cian sobre el hueso para ejecutar: ${currentSurgeryStep.title}.`;
+        setSurgeryMistakes((m) => m + 1);
         scene.current?.playTapRipple?.(point, "warn");
         haptic([35, 25, 35]);
+        playSurgicalSound("warn", soundEnabled);
         setSurgeryFeedback({ kind: "warn", text: msg });
         showToast("warn", "Toca el marcador luminoso", msg);
         return;
@@ -642,18 +744,33 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
 
       <div className="atlas-stage">
         <div className="atlas-viewer-col">
-        <div className={`atlas-viewer ${fullscreen ? "fullscreen" : ""}${selectedTool && status === "ready" ? " tool-armed" : ""}`}>
+        <div className={`atlas-viewer ${fullscreen ? "fullscreen" : ""}${(selectedTool || measureMode) && status === "ready" ? " tool-armed" : ""}`}>
           <div className="atlas-canvas" ref={holder} aria-label={reg.modelLabel} role="img" />
           {renderMode === "fluoroscopia" && status === "ready" && (
             <div className="atlas-carm-overlay" aria-hidden="true">
               <span>ARCO EN C · FLUOROSCOPIA</span>
             </div>
           )}
-          {selectedTool && status === "ready" && (
+          {selectedTool && !measureMode && status === "ready" && (
             <div className="atlas-tool-pill" role="status">
               <SurgicalToolIcon toolId={selectedTool} className="atlas-pill-ico" />
               <span>En mano: <b>{SURGICAL_TOOLS[selectedTool].shortName}</b> · toca el hueso</span>
               <button type="button" onClick={() => selectTool(null)}>Soltar</button>
+            </div>
+          )}
+          {measureMode && status === "ready" && (
+            <div className="atlas-measure-hud" role="status">
+              <span>
+                {measuredDistanceMm
+                  ? <>Medición 3D: <b>{measuredDistanceMm} mm</b></>
+                  : measurePoints.length === 1
+                    ? "Punto A marcado · toca Punto B"
+                    : "Regla 3D · toca Punto A en el hueso"}
+              </span>
+              {measurePoints.length > 0 && (
+                <button type="button" onClick={clearMeasure}>Limpiar</button>
+              )}
+              <button type="button" onClick={toggleMeasureMode}>Cerrar</button>
             </div>
           )}
           {canvasToast && status === "ready" && (
@@ -696,6 +813,33 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
               title="Rotación continua 360°"
             >
               {autoRotate ? "Giro: ON" : "Girar 360°"}
+            </button>
+            <button
+              type="button"
+              className={showRisks ? "active" : ""}
+              aria-pressed={showRisks}
+              onClick={() => setShowRisks((v) => !v)}
+              title="Mostrar nervios, arterias y tendones cercanos en riesgo"
+            >
+              Nervios / Vasos
+            </button>
+            <button
+              type="button"
+              className={measureMode ? "active" : ""}
+              aria-pressed={measureMode}
+              onClick={toggleMeasureMode}
+              title="Medir distancia 3D entre dos puntos en milímetros"
+            >
+              {measureMode ? "Regla: ON" : "Medir 3D"}
+            </button>
+            <button
+              type="button"
+              className={soundEnabled ? "active" : ""}
+              aria-pressed={soundEnabled}
+              onClick={toggleSound}
+              title="Activar o silenciar efectos de sonido quirúrgicos"
+            >
+              {soundEnabled ? "Sonido: ON" : "Silencio"}
             </button>
             <button
               type="button"
@@ -802,6 +946,26 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                 </div>
               </article>
 
+              {showRisks && (
+                <article className="atlas-card atlas-risk-legend">
+                  <div className="atlas-card-head">
+                    <h3>Estructuras en riesgo · {reg.label}</h3>
+                    <button type="button" onClick={() => setShowRisks(false)}>Ocultar</button>
+                  </div>
+                  <ul>
+                    {regionRisks.map((rk) => (
+                      <li key={rk.id}>
+                        <span className={`atlas-risk-dot ${rk.kind}`} aria-hidden="true" />
+                        <div>
+                          <strong>{rk.name}</strong>
+                          <small>{rk.warning}</small>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              )}
+
               {showGuide && (
                 <article className="atlas-card atlas-guide-card">
                   <h3>Cómo usar el simulador táctil</h3>
@@ -899,9 +1063,17 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                     </div>
                   </article>
                 ) : (
-                  <article className="atlas-card">
+                  <article className="atlas-card atlas-score-card">
                     <h3>¡Cirugía 3D finalizada!</h3>
                     <p>Completaste los 6 pasos de {procedure.title} en {reg.label}.</p>
+                    {surgeryScore && (
+                      <div className="atlas-score-grid">
+                        <div><span>Desempeño</span><b>{surgeryScore.rank}</b></div>
+                        <div><span>Precisión</span><b>{surgeryScore.pct}%</b></div>
+                        <div><span>Tiempo</span><b>{surgeryScore.seconds} s</b></div>
+                        <div><span>Desaciertos</span><b>{surgeryScore.mistakes}</b></div>
+                      </div>
+                    )}
                     {surgeryReadouts.length > 0 && (
                       <div className="atlas-readout-list">
                         {surgeryReadouts.map((r) => <span key={r} className="atlas-readout">{r}</span>)}

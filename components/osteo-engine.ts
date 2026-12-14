@@ -4,6 +4,7 @@
 import type * as T from "three";
 import type { OrbitControls as OrbitControlsType } from "three/examples/jsm/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import type { AnatomyRiskStructure } from "../lib/osteo-anatomy-risk.ts";
 import type { MeshData } from "../lib/osteo-geometry.ts";
 import {
   boneNoise3D, classifyBoneSurface, computeBoneUVs, createSurgicalTextures, weldSmoothNormals,
@@ -31,8 +32,8 @@ export type TempWireSpec = { from: Vec3; to: Vec3 } | null;
 export const COLORS = {
   background: 0x15191b,
   xrayBg: 0x05090d,
-  bone: [0.91, 0.87, 0.79] as Vec3,
-  boneDark: [0.8, 0.74, 0.62] as Vec3,
+  bone: [0.87, 0.81, 0.70] as Vec3,
+  boneDark: [0.76, 0.69, 0.56] as Vec3,
   steel: [0.68, 0.73, 0.79] as Vec3,
   titaniumGold: [0.78, 0.68, 0.42] as Vec3,
   titaniumBlue: [0.42, 0.62, 0.78] as Vec3,
@@ -63,7 +64,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   renderer.setSize(width(), height());
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.domElement.style.display = "block";
@@ -90,8 +91,8 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const camera = new THREE.PerspectiveCamera(32, width() / height(), 0.1, 300);
   camera.position.set(...first.pos);
   scene.add(camera);
-  scene.add(new THREE.HemisphereLight(0xf6f8fa, 0x242a2e, 0.72));
-  const key = new THREE.DirectionalLight(0xfff5e8, 1.55);
+  scene.add(new THREE.HemisphereLight(0xf2f5f7, 0x1b2428, 0.44));
+  const key = new THREE.DirectionalLight(0xfff1db, 1.26);
   key.position.set(6, 9, 12);
   key.castShadow = true;
   const shadowSize = typeof window !== "undefined" && window.innerWidth < 768 ? 512 : 1024;
@@ -106,10 +107,10 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   key.shadow.normalBias = 0.035;
   camera.add(key);
   camera.add(key.target);
-  const fill = new THREE.DirectionalLight(0xd9ecff, 0.5);
+  const fill = new THREE.DirectionalLight(0xb2d2ee, 0.36);
   fill.position.set(-7, 2, 4);
   camera.add(fill);
-  const rim = new THREE.DirectionalLight(0xffffff, 0.55);
+  const rim = new THREE.DirectionalLight(0xdff6ff, 0.58);
   rim.position.set(0, 6, -10);
   camera.add(rim);
 
@@ -164,13 +165,15 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   boneMat.map = textures.boneAlbedoMap;
   boneMat.bumpMap = textures.boneBumpMap;
   boneMat.bumpScale = 0.042;
+  boneMat.normalMap = textures.boneNormalMap;
+  boneMat.normalScale = new THREE.Vector2(0.55, 0.55);
   boneMat.roughnessMap = textures.boneRoughnessMap;
   boneMat.clearcoat = 0.09;
   boneMat.clearcoatRoughness = 0.48;
   boneMat.sheen = 0.22;
   boneMat.sheenRoughness = 0.65;
   boneMat.sheenColor = new THREE.Color(0xfff4e0);
-  boneMat.envMapIntensity = 0.55;
+  boneMat.envMapIntensity = 0.48;
 
   const steelMat = material(0.24, 0.86);
   steelMat.bumpMap = textures.metalBumpMap;
@@ -193,9 +196,10 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     boneMat.roughness = xray ? 0.9 : 0.72;
     boneMat.clearcoat = xray ? 0 : 0.09;
     boneMat.sheen = xray ? 0 : 0.22;
-    boneMat.envMapIntensity = xray ? 0.15 : 0.55;
+    boneMat.envMapIntensity = xray ? 0.15 : 0.48;
     boneMat.map = xray ? null : textures.boneAlbedoMap;
     boneMat.bumpMap = xray ? null : textures.boneBumpMap;
+    boneMat.normalMap = xray ? null : textures.boneNormalMap;
     boneMat.roughnessMap = xray ? null : textures.boneRoughnessMap;
     boneMat.needsUpdate = true;
 
@@ -226,15 +230,16 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
         const n = boneNoise3D(x, y, z);
         if (surface === "cartilage") {
           const s = 0.96 + 0.06 * n;
-          c = [0.86 * s, 0.90 * s, 0.93 * s];
+          c = [0.84 * s, 0.89 * s, 0.92 * s];
         } else if (surface === "trabecular") {
           const s = 0.86 + 0.24 * n;
-          c = [0.76 * s, 0.60 * s, 0.46 * s];
+          c = [0.72 * s, 0.52 * s, 0.38 * s];
         } else if (surface === "metaphysis") {
-          const s = 0.92 + 0.12 * n;
-          c = [0.90 * s, 0.84 * s, 0.72 * s];
+          const s = 0.90 + 0.14 * n;
+          c = [0.87 * s, 0.79 * s, 0.66 * s];
         } else {
-          const shade = (0.91 + 0.13 * n) * (0.96 + 0.05 * ny);
+          const cavityAO = 0.95 + 0.06 * Math.abs(nx);
+          const shade = (0.89 + 0.14 * n) * (0.95 + 0.06 * ny) * cavityAO;
           c = [e.base[0] * shade, e.base[1] * shade, e.base[2] * shade];
         }
       } else {
@@ -809,8 +814,142 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
         busy = true;
       }
     }
+    if (activeChipBurst) {
+      const dt = 0.016;
+      const cp = Math.min(1, (performance.now() - activeChipBurst.startMs) / activeChipBurst.durationMs);
+      for (const chip of activeChipBurst.chips) {
+        chip.vy -= 9.5 * dt;
+        chip.mesh.position.x += chip.vx * dt;
+        chip.mesh.position.y += chip.vy * dt;
+        chip.mesh.position.z += chip.vz * dt;
+        chip.mesh.rotation.x += 0.25;
+        chip.mesh.rotation.y += 0.32;
+        chip.mesh.scale.setScalar(Math.max(0.05, 1 - cp * 0.85));
+      }
+      activeChipBurst.mat.opacity = 0.95 * (1 - cp);
+      if (cp >= 1) {
+        disposeChips();
+      } else {
+        busy = true;
+      }
+    }
     return busy;
   });
+
+  // ---------- partículas óseas, estructuras neurovasculares y regla 3D ----------
+  type ChipItem = { mesh: T.Mesh; vx: number; vy: number; vz: number };
+  let activeChipBurst: {
+    group: T.Group;
+    chips: ChipItem[];
+    geo: T.BufferGeometry;
+    mat: T.MeshStandardMaterial;
+    startMs: number;
+    durationMs: number;
+  } | null = null;
+  const disposeChips = () => {
+    if (!activeChipBurst) return;
+    toolGroup.remove(activeChipBurst.group);
+    activeChipBurst.geo.dispose();
+    activeChipBurst.mat.dispose();
+    activeChipBurst = null;
+    request();
+  };
+  const playBoneChips = (pos: Vec3, dir: Vec3) => {
+    disposeChips();
+    const g = new THREE.Group();
+    const geo = new THREE.OctahedronGeometry(0.065, 0);
+    const mat = new THREE.MeshStandardMaterial({ color: 0xede2cc, roughness: 0.78, transparent: true, opacity: 0.95 });
+    const vDir = new THREE.Vector3(...dir);
+    const out = vDir.lengthSq() > 1e-6 ? vDir.clone().normalize().negate() : new THREE.Vector3(0, 1, 0);
+    const chips: ChipItem[] = [];
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(pos[0], pos[1], pos[2]);
+      const angle = (i / 14) * Math.PI * 2 + (i % 3) * 0.35;
+      const spread = 1.1 + (i % 4) * 0.55;
+      const vx = out.x * 2.2 + Math.cos(angle) * spread;
+      const vy = out.y * 2.2 + 1.4 + (i % 3) * 0.45;
+      const vz = out.z * 2.2 + Math.sin(angle) * spread;
+      g.add(m);
+      chips.push({ mesh: m, vx, vy, vz });
+    }
+    toolGroup.add(g);
+    activeChipBurst = { group: g, chips, geo, mat, startMs: performance.now(), durationMs: 680 };
+    request();
+  };
+
+  const riskGroup = new THREE.Group();
+  riskGroup.visible = false;
+  scene.add(riskGroup);
+  const riskDisposables: { dispose(): void }[] = [];
+  const clearRiskMeshes = () => {
+    while (riskGroup.children.length) riskGroup.remove(riskGroup.children[0]);
+    while (riskDisposables.length) riskDisposables.pop()?.dispose();
+  };
+  const setRiskStructures = (items: AnatomyRiskStructure[]) => {
+    clearRiskMeshes();
+    const matByKind: Record<AnatomyRiskStructure["kind"], T.MeshPhysicalMaterial> = {
+      artery: new THREE.MeshPhysicalMaterial({ color: 0xc92a3a, roughness: 0.35, metalness: 0.05, clearcoat: 0.4, transparent: true, opacity: 0.88 }),
+      nerve: new THREE.MeshPhysicalMaterial({ color: 0xeab308, roughness: 0.42, metalness: 0.02, clearcoat: 0.3, transparent: true, opacity: 0.9 }),
+      tendon: new THREE.MeshPhysicalMaterial({ color: 0xdcd7c9, roughness: 0.5, metalness: 0.04, sheen: 0.4, transparent: true, opacity: 0.85 }),
+    };
+    riskDisposables.push(matByKind.artery, matByKind.nerve, matByKind.tendon);
+    for (const item of items) {
+      if (item.points.length < 2) continue;
+      const curve = new THREE.CatmullRomCurve3(item.points.map((p) => new THREE.Vector3(...p)));
+      const geo = new THREE.TubeGeometry(curve, 28, item.radius, 10, false);
+      riskDisposables.push(geo);
+      const mesh = new THREE.Mesh(geo, matByKind[item.kind]);
+      riskGroup.add(mesh);
+    }
+    request();
+  };
+  const setRiskVisible = (on: boolean) => {
+    riskGroup.visible = on;
+    request();
+  };
+
+  const measureGroup = new THREE.Group();
+  toolGroup.add(measureGroup);
+  const measureDisposables: { dispose(): void }[] = [];
+  const clearMeasure = () => {
+    while (measureGroup.children.length) measureGroup.remove(measureGroup.children[0]);
+    while (measureDisposables.length) measureDisposables.pop()?.dispose();
+  };
+  const setMeasureSegment = (from: Vec3 | null, to: Vec3 | null) => {
+    clearMeasure();
+    if (!from) {
+      request();
+      return;
+    }
+    const pinGeo = new THREE.SphereGeometry(0.14, 14, 12);
+    const pinMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, depthTest: false });
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0x38d9c0, depthTest: false });
+    measureDisposables.push(pinGeo, pinMat, lineMat);
+    const p1 = new THREE.Mesh(pinGeo, pinMat);
+    p1.position.set(...from);
+    measureGroup.add(p1);
+
+    if (to) {
+      const p2 = new THREE.Mesh(pinGeo, pinMat);
+      p2.position.set(...to);
+      measureGroup.add(p2);
+
+      const va = new THREE.Vector3(...from);
+      const vb = new THREE.Vector3(...to);
+      const diff = vb.clone().sub(va);
+      const len = diff.length();
+      if (len > 1e-4) {
+        const cylGeo = new THREE.CylinderGeometry(0.045, 0.045, len, 10);
+        measureDisposables.push(cylGeo);
+        const bar = new THREE.Mesh(cylGeo, lineMat);
+        bar.position.copy(va.clone().add(vb).multiplyScalar(0.5));
+        bar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.normalize());
+        measureGroup.add(bar);
+      }
+    }
+    request();
+  };
 
   const setCameraLocked = (locked: boolean) => {
     controls.enableRotate = !locked;
@@ -822,6 +961,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     scene, entries, boneMat, steelMat,
     toGeometry, material, addEntry, removeEntry, repaintAll, request, cylinderBetween, setView, resetView,
     setTargetBeacon, setTempWire, playInstrumentAnim, setCameraLocked, playTapRipple, addDrillMarker, clearDrillMarkers,
+    playBoneChips, setRiskStructures, setRiskVisible, setMeasureSegment,
     /** Registra una función que se llama en cada cuadro; si devuelve true se vuelve a dibujar. */
     addTicker(fn: () => boolean) { tickers.push(fn); },
     setSelected(zone: string | null) { selected = zone; repaintAll(); },
@@ -861,7 +1001,10 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
       disposeToolAnim();
       disposeTempWire();
       disposeRipple();
+      disposeChips();
       clearDrillMarkers();
+      clearRiskMeshes();
+      clearMeasure();
       renderer.domElement.removeEventListener("pointerdown", onDown);
       renderer.domElement.removeEventListener("pointerup", onUp);
       renderer.domElement.removeEventListener("pointercancel", onCancel);
@@ -896,6 +1039,10 @@ export type SceneController = {
   playTapRipple?(pos: Vec3, kind?: "ok" | "warn"): void;
   addDrillMarker?(pos: Vec3, dir: Vec3): void;
   clearDrillMarkers?(): void;
+  playBoneChips?(pos: Vec3, dir: Vec3): void;
+  setRiskStructures?(items: AnatomyRiskStructure[]): void;
+  setRiskVisible?(on: boolean): void;
+  setMeasureSegment?(from: Vec3 | null, to: Vec3 | null): void;
   dispose(): void;
 };
 export type SceneCallbacks = {

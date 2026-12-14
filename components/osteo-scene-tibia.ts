@@ -178,6 +178,10 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     playTapRipple: stage.playTapRipple,
     addDrillMarker: stage.addDrillMarker,
     clearDrillMarkers: stage.clearDrillMarkers,
+    playBoneChips: stage.playBoneChips,
+    setRiskStructures: stage.setRiskStructures,
+    setRiskVisible: stage.setRiskVisible,
+    setMeasureSegment: stage.setMeasureSegment,
     dispose: stage.dispose,
   };
 };

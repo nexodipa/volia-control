@@ -196,9 +196,43 @@ function wrapCanvasTexture(THREE: Three, canvas: HTMLCanvasElement, srgb: boolea
   return tex;
 }
 
+/** Convierte un mapa de alturas (0–255 por píxel) en textura RGB normal en espacio tangente mediante filtro Sobel. */
+export function heightToNormalRGBA(heights: Uint8Array, size: number, strength = 2.2): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(size * size * 4);
+  const sample = (x: number, y: number) => heights[((y + size) % size) * size + ((x + size) % size)] / 255;
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const tl = sample(x - 1, y - 1);
+      const t = sample(x, y - 1);
+      const tr = sample(x + 1, y - 1);
+      const l = sample(x - 1, y);
+      const r = sample(x + 1, y);
+      const bl = sample(x - 1, y + 1);
+      const b = sample(x, y + 1);
+      const br = sample(x + 1, y + 1);
+
+      const dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
+      const dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
+      const nx = -dx * strength;
+      const ny = -dy * strength;
+      const nz = 1;
+      const len = Math.hypot(nx, ny, nz) || 1;
+
+      const k = (y * size + x) * 4;
+      out[k] = Math.round(((nx / len) * 0.5 + 0.5) * 255);
+      out[k + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
+      out[k + 2] = Math.round(((nz / len) * 0.5 + 0.5) * 255);
+      out[k + 3] = 255;
+    }
+  }
+  return out;
+}
+
 let cachedCanvases: {
   boneAlbedo: HTMLCanvasElement;
   boneBump: HTMLCanvasElement;
+  boneNormal: HTMLCanvasElement;
   boneRoughness: HTMLCanvasElement;
   metalBump: HTMLCanvasElement;
 } | null = null;
@@ -206,24 +240,25 @@ let cachedCanvases: {
 export type SurgicalTextures = {
   boneAlbedoMap: T.CanvasTexture;
   boneBumpMap: T.CanvasTexture;
+  boneNormalMap: T.CanvasTexture;
   boneRoughnessMap: T.CanvasTexture;
   metalBumpMap: T.CanvasTexture;
   dispose(): void;
 };
 
-/** Crea mapas procedurales de periostio/cortical, microporos y metal cepillado para iluminación PBR realista (con caché de lienzos). */
+/** Crea mapas procedurales de periostio/cortical, microporos, normales y metal cepillado para iluminación PBR realista (con caché de lienzos). */
 export function createSurgicalTextures(THREE: Three): SurgicalTextures {
   if (!cachedCanvases) {
     const boneAlbedo = drawToCanvas(512, (ctx, size) => {
       const rng = createRng(4019);
-      ctx.fillStyle = "#faf7f0";
+      ctx.fillStyle = "#f4efe4";
       ctx.fillRect(0, 0, size, size);
 
-      // Suaves manchas orgánicas periósticas (valor alto y neutro para no oscurecer la selección roja).
-      for (let i = 0; i < 180; i++) {
-        const x = rng() * size, y = rng() * size, r = 14 + rng() * 36;
+      // Suaves manchas orgánicas periósticas (valor equilibrado para riqueza tisular sin oscurecer la selección roja).
+      for (let i = 0; i < 200; i++) {
+        const x = rng() * size, y = rng() * size, r = 14 + rng() * 38;
         const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-        const tone = rng() > 0.5 ? "rgba(235,224,204,0.12)" : "rgba(255,253,248,0.12)";
+        const tone = rng() > 0.5 ? "rgba(222,208,184,0.18)" : "rgba(255,252,246,0.14)";
         g.addColorStop(0, tone);
         g.addColorStop(1, "rgba(255,255,255,0)");
         ctx.fillStyle = g;
@@ -232,11 +267,11 @@ export function createSurgicalTextures(THREE: Three): SurgicalTextures {
         ctx.fill();
       }
 
-      // Finas estrías longitudinales del hueso cortical (líneas haversianas).
-      for (let i = 0; i < 420; i++) {
-        const x = rng() * size, y = rng() * size, len = 24 + rng() * 90;
-        ctx.strokeStyle = rng() > 0.4 ? "rgba(214,200,176,0.16)" : "rgba(255,252,245,0.16)";
-        ctx.lineWidth = 0.6 + rng() * 1.1;
+      // Estrías longitudinales del hueso cortical (líneas haversianas).
+      for (let i = 0; i < 480; i++) {
+        const x = rng() * size, y = rng() * size, len = 26 + rng() * 94;
+        ctx.strokeStyle = rng() > 0.4 ? "rgba(196,178,150,0.22)" : "rgba(255,250,240,0.18)";
+        ctx.lineWidth = 0.6 + rng() * 1.15;
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x + (rng() - 0.5) * 4, y + len);
@@ -244,9 +279,9 @@ export function createSurgicalTextures(THREE: Three): SurgicalTextures {
       }
 
       // Microporos y canales vasculares discretos.
-      for (let i = 0; i < 650; i++) {
-        const x = rng() * size, y = rng() * size, r = 0.4 + rng() * 1.1;
-        ctx.fillStyle = "rgba(182,164,136,0.22)";
+      for (let i = 0; i < 720; i++) {
+        const x = rng() * size, y = rng() * size, r = 0.45 + rng() * 1.15;
+        ctx.fillStyle = "rgba(164,144,114,0.26)";
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
         ctx.fill();
@@ -289,6 +324,18 @@ export function createSurgicalTextures(THREE: Three): SurgicalTextures {
       }
     });
 
+    const boneNormal = drawToCanvas(512, (ctx, size) => {
+      const bumpCtx = boneBump.getContext("2d");
+      if (!bumpCtx) return;
+      const src = bumpCtx.getImageData(0, 0, size, size).data;
+      const heights = new Uint8Array(size * size);
+      for (let i = 0; i < heights.length; i++) heights[i] = src[i * 4];
+      const rgba = heightToNormalRGBA(heights, size, 2.2);
+      const outImg = ctx.createImageData(size, size);
+      outImg.data.set(rgba);
+      ctx.putImageData(outImg, 0, 0);
+    });
+
     const boneRoughness = drawToCanvas(512, (ctx, size) => {
       const rng = createRng(7311);
       ctx.fillStyle = "#b8b8b8";
@@ -317,22 +364,25 @@ export function createSurgicalTextures(THREE: Three): SurgicalTextures {
       }
     });
 
-    cachedCanvases = { boneAlbedo, boneBump, boneRoughness, metalBump };
+    cachedCanvases = { boneAlbedo, boneBump, boneNormal, boneRoughness, metalBump };
   }
 
   const boneAlbedoMap = wrapCanvasTexture(THREE, cachedCanvases.boneAlbedo, true);
   const boneBumpMap = wrapCanvasTexture(THREE, cachedCanvases.boneBump, false);
+  const boneNormalMap = wrapCanvasTexture(THREE, cachedCanvases.boneNormal, false);
   const boneRoughnessMap = wrapCanvasTexture(THREE, cachedCanvases.boneRoughness, false);
   const metalBumpMap = wrapCanvasTexture(THREE, cachedCanvases.metalBump, false);
 
   return {
     boneAlbedoMap,
     boneBumpMap,
+    boneNormalMap,
     boneRoughnessMap,
     metalBumpMap,
     dispose() {
       boneAlbedoMap.dispose();
       boneBumpMap.dispose();
+      boneNormalMap.dispose();
       boneRoughnessMap.dispose();
       metalBumpMap.dispose();
     },
