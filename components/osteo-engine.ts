@@ -6,6 +6,7 @@ import type { OrbitControls as OrbitControlsType } from "three/examples/jsm/cont
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import type { AnatomyRiskStructure } from "../lib/osteo-anatomy-risk.ts";
 import type { MeshData } from "../lib/osteo-geometry.ts";
+import type { BoneQuality } from "../lib/osteo-landmarks-3d.ts";
 import {
   boneNoise3D, classifyBoneSurface, computeBoneUVs, createSurgicalTextures, weldSmoothNormals,
 } from "./osteo-textures.ts";
@@ -28,6 +29,8 @@ export type InstrumentAnimKind =
 export type ToolAnimSpec = { tool: InstrumentAnimKind; pos: Vec3; dir: Vec3 };
 export type BeaconSpec = { pos: Vec3; dir: Vec3; label?: string } | null;
 export type TempWireSpec = { from: Vec3; to: Vec3 } | null;
+export type ClipPlaneSpec = { axis: "x" | "y" | "z"; value: number } | null;
+export type ProjectedPin = { id: string; x: number; y: number; visible: boolean };
 
 export const COLORS = {
   background: 0x15191b,
@@ -67,6 +70,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.localClippingEnabled = true;
   renderer.domElement.style.display = "block";
   renderer.domElement.style.touchAction = "none";
   container.appendChild(renderer.domElement);
@@ -129,8 +133,25 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
   const tickers: (() => boolean)[] = [];
   let selected: string | null = null;
   let renderMode: RenderMode = "anatomico";
+  let boneQuality: BoneQuality = "normal";
   let userTranslucent = false;
   let implantTranslucent = false;
+  let landmarkPins: { id: string; pos: Vec3 }[] = [];
+  let onProjectLandmarks: ((pts: ProjectedPin[]) => void) | null = null;
+  const projVec = new THREE.Vector3();
+  const projectLandmarks = () => {
+    if (!onProjectLandmarks || landmarkPins.length === 0) return;
+    const w = width();
+    const h = height();
+    const out: ProjectedPin[] = landmarkPins.map((pin) => {
+      projVec.set(pin.pos[0], pin.pos[1], pin.pos[2]).project(camera);
+      const x = (projVec.x * 0.5 + 0.5) * w;
+      const y = (-projVec.y * 0.5 + 0.5) * h;
+      const visible = projVec.z >= -1 && projVec.z <= 1 && x >= 8 && x <= w - 8 && y >= 8 && y <= h - 8;
+      return { id: pin.id, x, y, visible };
+    });
+    onProjectLandmarks(out);
+  };
   let currentView = opts.first;
   let raf = 0;
   let disposed = false;
@@ -189,14 +210,18 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     renderer.shadowMap.enabled = !xray;
 
     const translucent = xray || userTranslucent || implantTranslucent;
+    const osteo = !xray && boneQuality === "osteoporotic";
     boneMat.transparent = translucent;
     boneMat.opacity = xray ? 0.34 : userTranslucent ? 0.45 : implantTranslucent ? 0.55 : 1;
     boneMat.depthWrite = !translucent;
+    boneMat.color.setHex(osteo ? 0xe8d3b5 : 0xffffff);
     boneMat.emissive.setHex(xray ? 0x102836 : 0x000000);
-    boneMat.roughness = xray ? 0.9 : 0.72;
-    boneMat.clearcoat = xray ? 0 : 0.09;
-    boneMat.sheen = xray ? 0 : 0.22;
-    boneMat.envMapIntensity = xray ? 0.15 : 0.48;
+    boneMat.roughness = xray ? 0.9 : osteo ? 0.88 : 0.72;
+    boneMat.bumpScale = osteo ? 0.075 : 0.042;
+    boneMat.normalScale.set(osteo ? 0.95 : 0.55, osteo ? 0.95 : 0.55);
+    boneMat.clearcoat = xray ? 0 : osteo ? 0.02 : 0.09;
+    boneMat.sheen = xray ? 0 : osteo ? 0.1 : 0.22;
+    boneMat.envMapIntensity = xray ? 0.15 : osteo ? 0.36 : 0.48;
     boneMat.map = xray ? null : textures.boneAlbedoMap;
     boneMat.bumpMap = xray ? null : textures.boneBumpMap;
     boneMat.normalMap = xray ? null : textures.boneNormalMap;
@@ -421,6 +446,7 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     if (controls.autoRotate && !tween) active = true;
     if (dirty || moving || active) {
       renderer.render(scene, camera);
+      projectLandmarks();
       dirty = false;
     }
     if (dirty || moving || active) schedule();
@@ -957,11 +983,60 @@ export function createStage(THREE: Three, OrbitControls: typeof OrbitControlsTyp
     request();
   };
 
+  const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 10);
+  const setClipPlane = (spec: ClipPlaneSpec) => {
+    if (!spec) {
+      if (boneMat.clippingPlanes && boneMat.clippingPlanes.length > 0) {
+        boneMat.clippingPlanes = [];
+        boneMat.needsUpdate = true;
+      }
+      request();
+      return;
+    }
+    if (spec.axis === "x") clipPlane.normal.set(-1, 0, 0);
+    else if (spec.axis === "y") clipPlane.normal.set(0, -1, 0);
+    else clipPlane.normal.set(0, 0, -1);
+    clipPlane.constant = spec.value;
+    if (!boneMat.clippingPlanes || boneMat.clippingPlanes.length === 0) {
+      boneMat.clippingPlanes = [clipPlane];
+      boneMat.needsUpdate = true;
+    }
+    request();
+  };
+
+  const setBoneQuality = (quality: BoneQuality) => {
+    if (boneQuality === quality) return;
+    boneQuality = quality;
+    syncMaterials();
+    request();
+  };
+
+  const setLandmarkProjector = (
+    pins: { id: string; pos: Vec3 }[],
+    cb: ((pts: ProjectedPin[]) => void) | null,
+  ) => {
+    landmarkPins = pins;
+    onProjectLandmarks = cb;
+    projectLandmarks();
+    request();
+  };
+
+  const captureSnapshot = (): string | null => {
+    if (disposed) return null;
+    renderer.render(scene, camera);
+    try {
+      return renderer.domElement.toDataURL("image/png");
+    } catch {
+      return null;
+    }
+  };
+
   return {
     scene, entries, boneMat, steelMat,
     toGeometry, material, addEntry, removeEntry, repaintAll, request, cylinderBetween, setView, resetView,
     setTargetBeacon, setTempWire, playInstrumentAnim, setCameraLocked, playTapRipple, addDrillMarker, clearDrillMarkers,
     playBoneChips, setRiskStructures, setRiskVisible, setMeasureSegment,
+    setBoneQuality, setClipPlane, setLandmarkProjector, captureSnapshot,
     /** Registra una función que se llama en cada cuadro; si devuelve true se vuelve a dibujar. */
     addTicker(fn: () => boolean) { tickers.push(fn); },
     setSelected(zone: string | null) { selected = zone; repaintAll(); },
@@ -1043,6 +1118,10 @@ export type SceneController = {
   setRiskStructures?(items: AnatomyRiskStructure[]): void;
   setRiskVisible?(on: boolean): void;
   setMeasureSegment?(from: Vec3 | null, to: Vec3 | null): void;
+  setBoneQuality?(quality: BoneQuality): void;
+  setClipPlane?(spec: ClipPlaneSpec): void;
+  setLandmarkProjector?(pins: { id: string; pos: Vec3 }[], cb: ((pts: ProjectedPin[]) => void) | null): void;
+  captureSnapshot?(): string | null;
   dispose(): void;
 };
 export type SceneCallbacks = {

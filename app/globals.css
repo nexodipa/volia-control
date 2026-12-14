@@ -5961,3 +5961,37 @@ details.setup-card[open] > summary { margin-bottom: 4px; }
 }
 .atlas-score-grid span { display: block; font-size: .68rem; color: var(--muted); text-transform: uppercase; }
 .atlas-score-grid b { font-size: .88rem; color: #0b4f44; }
+
+.atlas-3d-pins { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.atlas-3d-pin {
+  position: absolute; left: 0; top: 0;
+  background: rgba(12, 29, 26, .88); color: #ebfaf7;
+  border: 1px solid rgba(56, 217, 192, .6); border-radius: 999px;
+  padding: 3px 9px; font-size: .71rem; font-weight: 600; white-space: nowrap;
+  cursor: pointer; transition: opacity .15s ease; backdrop-filter: blur(4px);
+}
+.atlas-3d-pin.active { background: #c92a3a; border-color: #fff; color: #fff; }
+
+.atlas-clip-bar {
+  position: absolute; left: 10px; right: 10px; top: 132px; z-index: 6;
+  background: rgba(12, 18, 20, .86); backdrop-filter: blur(6px);
+  border: 1px solid rgba(56, 217, 192, .35); border-radius: 10px;
+  padding: 6px 12px; display: grid; gap: 3px; color: #e8ecee; font-size: .76rem;
+}
+.atlas-clip-bar label { display: flex; justify-content: space-between; align-items: center; }
+.atlas-clip-bar input[type="range"] { width: 100%; height: 24px; accent-color: #38d9c0; cursor: pointer; }
+
+.atlas-bone-quality { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.atlas-bone-quality span { font-size: .76rem; font-weight: 600; color: var(--muted); }
+.atlas-bone-quality button {
+  padding: 5px 11px; border-radius: 999px; border: 1px solid #c5d4d1;
+  background: #fff; color: #1b3633; font-size: .75rem; font-weight: 600; cursor: pointer;
+}
+.atlas-bone-quality button.active { background: #9b5c11; border-color: #9b5c11; color: #fff; }
+.atlas-osteo-alert {
+  padding: 7px 10px; border-radius: 8px; border: 1px solid #dce7e5;
+  background: #f6faf9; display: grid; gap: 2px; font-size: .76rem;
+}
+.atlas-osteo-alert strong { color: #152b29; font-size: .78rem; }
+.atlas-osteo-alert.osteoporotic { background: #fff8ed; border-color: #ecc68c; }
+.atlas-osteo-alert.osteoporotic strong { color: #7a4708; }

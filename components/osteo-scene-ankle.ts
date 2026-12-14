@@ -185,6 +185,10 @@ export const createScene: SceneFactory = (THREE, OrbitControls, container, callb
     setRiskStructures: stage.setRiskStructures,
     setRiskVisible: stage.setRiskVisible,
     setMeasureSegment: stage.setMeasureSegment,
+    setBoneQuality: stage.setBoneQuality,
+    setClipPlane: stage.setClipPlane,
+    setLandmarkProjector: stage.setLandmarkProjector,
+    captureSnapshot: stage.captureSnapshot,
     dispose: stage.dispose,
   };
 };

@@ -11,6 +11,9 @@ import {
 import { OSTEO_LABS, labsForRegion, type OsteoLabCase } from "../lib/osteo-labs";
 import { DIAMETER_GUIDE, PLATE_FUNCTIONS, SCREW_TYPES, STABILITY_CONCEPTS, TRAINING_FLASHCARDS } from "../lib/osteo-principles";
 import { risksForRegion } from "../lib/osteo-anatomy-risk";
+import {
+  BONE_QUALITY_INFO, clipRangeForRegion, landmarksForRegion, type BoneQuality,
+} from "../lib/osteo-landmarks-3d";
 import { playSurgicalSound } from "../lib/osteo-sound";
 import {
   procedureForRegion, SIMULATOR_GUIDE_STEPS, SURGICAL_TOOLS, type SurgicalToolId, type SurgeryStep,
@@ -143,6 +146,11 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const [cameraLocked, setCameraLocked] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showRisks, setShowRisks] = useState(false);
+  const [showLabels, setShowLabels] = useState(false);
+  const [boneQuality, setBoneQuality] = useState<BoneQuality>("normal");
+  const [clipEnabled, setClipEnabled] = useState(false);
+  const [clipPct, setClipPct] = useState(52);
+  const pinElsRef = useRef<Map<string, HTMLButtonElement>>(new Map());
   const [measureMode, setMeasureMode] = useState(false);
   const [measurePoints, setMeasurePoints] = useState<Vec3[]>([]);
   const [soundEnabled, setSoundEnabled] = useState<boolean>(loadSoundPref);
@@ -290,6 +298,7 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
         controller.setRenderMode(renderMode);
         controller.setBoneTranslucent(boneTranslucent);
         controller.setAutoRotate(autoRotate);
+        controller.setBoneQuality?.(boneQuality);
         controller.setRiskStructures?.(risksForRegion(sceneId));
         controller.setRiskVisible?.(showRisks);
         const pending = pendingSceneSync.current;
@@ -315,6 +324,38 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   useEffect(() => { scene.current?.setAutoRotate(autoRotate); }, [autoRotate, status]);
   useEffect(() => { scene.current?.setCameraLocked?.(cameraLocked); }, [cameraLocked, status]);
   useEffect(() => { scene.current?.setRiskVisible?.(showRisks); }, [showRisks, status]);
+  useEffect(() => { scene.current?.setBoneQuality?.(boneQuality); }, [boneQuality, status]);
+  useEffect(() => {
+    if (status !== "ready") return;
+    if (!clipEnabled) {
+      scene.current?.setClipPlane?.(null);
+      return;
+    }
+    const range = clipRangeForRegion(sceneId);
+    const value = range.min + (range.max - range.min) * (clipPct / 100);
+    scene.current?.setClipPlane?.({ axis: range.axis, value });
+  }, [clipEnabled, clipPct, sceneId, status]);
+  useEffect(() => {
+    if (status !== "ready") return;
+    if (!showLabels) {
+      scene.current?.setLandmarkProjector?.([], null);
+      return;
+    }
+    const pins = landmarksForRegion(sceneId);
+    scene.current?.setLandmarkProjector?.(
+      pins.map((p) => ({ id: p.id, pos: p.pos })),
+      (projected) => {
+        for (const item of projected) {
+          const el = pinElsRef.current.get(item.id);
+          if (!el) continue;
+          el.style.opacity = item.visible ? "1" : "0";
+          el.style.pointerEvents = item.visible ? "auto" : "none";
+          el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+        }
+      },
+    );
+    return () => { scene.current?.setLandmarkProjector?.([], null); };
+  }, [showLabels, sceneId, status]);
 
   // Portafolio Volia (85 KB de sistemas) se carga solo al abrir la pestaña Volia.
   useEffect(() => {
@@ -378,11 +419,13 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
     setSurgeryScore(null);
     setSurgeryMistakes(0);
     setMeasurePoints([]);
+    setClipEnabled(false);
     setCanvasToast(null);
     scene.current?.setTargetBeacon?.(null);
     scene.current?.setTempWire?.(null);
     scene.current?.clearDrillMarkers?.();
     scene.current?.setMeasureSegment?.(null, null);
+    scene.current?.setClipPlane?.(null);
   };
 
   const pickFracture = (id: string) => {
@@ -465,6 +508,68 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
   const reduced = reductionPct >= 95;
   const procedure = procedureForRegion(reg.sceneId);
   const regionRisks = risksForRegion(reg.sceneId);
+  const regionLandmarks = landmarksForRegion(reg.sceneId);
+  const clipRange = clipRangeForRegion(reg.sceneId);
+  const qualityMeta = BONE_QUALITY_INFO[boneQuality];
+
+  const capturePhoto = () => {
+    const rawUrl = scene.current?.captureSnapshot?.();
+    if (!rawUrl) {
+      showToast("warn", "Captura no disponible", "Espera a que cargue el modelo 3D.");
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement("canvas");
+      c.width = img.naturalWidth || 1280;
+      c.height = img.naturalHeight || 720;
+      const ctx = c.getContext("2d");
+      if (ctx) {
+        ctx.fillStyle = renderMode === "fluoroscopia" ? "#05090d" : "#15191b";
+        ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(img, 0, 0, c.width, c.height);
+        ctx.fillStyle = "rgba(16, 45, 41, 0.9)";
+        ctx.fillRect(0, 0, c.width, 46);
+        ctx.fillStyle = "#38d9c0";
+        ctx.font = "bold 18px sans-serif";
+        ctx.fillText("VOLIA LABS · SIMULADOR DE OSTEOSÍNTESIS", 18, 29);
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "16px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(
+          `${reg.label} · ${qualityMeta.label} · ${renderMode === "fluoroscopia" ? "Fluoroscopia" : "Vista anatómica"}`,
+          c.width - 18,
+          29,
+        );
+      }
+      const outUrl = ctx ? c.toDataURL("image/png") : rawUrl;
+      const a = document.createElement("a");
+      a.href = outUrl;
+      a.download = `volia-labs-${reg.sceneId}.png`;
+      a.click();
+      playSurgicalSound("carm", soundEnabled);
+      showToast("ok", "Foto 3D exportada", `Imagen clínica guardada: volia-labs-${reg.sceneId}.png`);
+    };
+    img.src = rawUrl;
+  };
+
+  const copyClinicalReport = async () => {
+    if (!surgeryScore) return;
+    const lines = [
+      `VOLIA LABS · REPORTE DE PRÁCTICA QUIRÚRGICA`,
+      `Región: ${reg.label} (${procedure.title})`,
+      `Calidad ósea: ${qualityMeta.label}`,
+      `Desempeño: ${surgeryScore.rank} | Precisión: ${surgeryScore.pct}% | Tiempo: ${surgeryScore.seconds} s | Desaciertos: ${surgeryScore.mistakes}`,
+      ...(surgeryReadouts.length ? [`Mediciones: ${surgeryReadouts.join(" / ")}`] : []),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      playSurgicalSound("measure", soundEnabled);
+      showToast("ok", "Reporte copiado", "Resumen clínico copiado al portapapeles.");
+    } catch {
+      showToast("info", "Resumen disponible", lines.join(" · "));
+    }
+  };
   const measuredDistanceMm = measurePoints.length === 2
     ? (Math.hypot(
         measurePoints[1][0] - measurePoints[0][0],
@@ -751,6 +856,24 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
               <span>ARCO EN C · FLUOROSCOPIA</span>
             </div>
           )}
+          {showLabels && status === "ready" && (
+            <div className="atlas-3d-pins" aria-label="Etiquetas anatómicas 3D">
+              {regionLandmarks.map((pin) => (
+                <button
+                  key={pin.id}
+                  type="button"
+                  className={`atlas-3d-pin${zone === pin.zoneId ? " active" : ""}`}
+                  ref={(el) => {
+                    if (el) pinElsRef.current.set(pin.id, el);
+                    else pinElsRef.current.delete(pin.id);
+                  }}
+                  onClick={() => selectPart(pin.zoneId)}
+                >
+                  {pin.label}
+                </button>
+              ))}
+            </div>
+          )}
           {selectedTool && !measureMode && status === "ready" && (
             <div className="atlas-tool-pill" role="status">
               <SurgicalToolIcon toolId={selectedTool} className="atlas-pill-ico" />
@@ -834,6 +957,31 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
             </button>
             <button
               type="button"
+              className={clipEnabled ? "active" : ""}
+              aria-pressed={clipEnabled}
+              onClick={() => setClipEnabled((v) => !v)}
+              title="Abrir corte coronal para ver clavos y tornillos dentro del hueso"
+            >
+              Corte 3D
+            </button>
+            <button
+              type="button"
+              className={showLabels ? "active" : ""}
+              aria-pressed={showLabels}
+              onClick={() => setShowLabels((v) => !v)}
+              title="Mostrar etiquetas anatómicas flotantes en 3D"
+            >
+              Etiquetas 3D
+            </button>
+            <button
+              type="button"
+              onClick={capturePhoto}
+              title="Exportar captura clínica PNG del modelo 3D"
+            >
+              Foto 3D
+            </button>
+            <button
+              type="button"
               className={soundEnabled ? "active" : ""}
               aria-pressed={soundEnabled}
               onClick={toggleSound}
@@ -863,6 +1011,24 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
               {fullscreen ? "Salir" : "Ampliar"}
             </button>
           </div>
+
+          {clipEnabled && status === "ready" && (
+            <div className="atlas-clip-bar">
+              <label htmlFor="atlas-clip-slider">
+                <span>{clipRange.label}</span>
+                <b>{clipPct}%</b>
+              </label>
+              <input
+                id="atlas-clip-slider"
+                type="range"
+                min={5}
+                max={100}
+                step={1}
+                value={clipPct}
+                onChange={(e) => setClipPct(Number(e.target.value))}
+              />
+            </div>
+          )}
 
           {fracture !== "none" && status === "ready" && (
             <div className="atlas-reduction-bar">
@@ -928,6 +1094,24 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                 </div>
                 <p>{procedure.title}</p>
                 <small>{procedure.indication}</small>
+                <div className="atlas-bone-quality" role="group" aria-label="Calidad ósea del paciente">
+                  <span>Calidad ósea:</span>
+                  {(["normal", "osteoporotic"] as const).map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      className={boneQuality === q ? "active" : ""}
+                      aria-pressed={boneQuality === q}
+                      onClick={() => setBoneQuality(q)}
+                    >
+                      {BONE_QUALITY_INFO[q].label}
+                    </button>
+                  ))}
+                </div>
+                <div className={`atlas-osteo-alert ${boneQuality}`}>
+                  <strong>{qualityMeta.cortexSummary}</strong>
+                  <small>{qualityMeta.voliaGuidance} · {qualityMeta.alert}</small>
+                </div>
                 <div className="atlas-submode-bar" role="group" aria-label="Modo de práctica quirúrgica">
                   <button
                     type="button"
@@ -1082,6 +1266,9 @@ export default function OsteoAtlas({ onOpenQuote, publicMode = false, dataUrl = 
                     <div className="atlas-lab-nav">
                       <button type="button" onClick={() => setRenderMode((m) => m === "fluoroscopia" ? "anatomico" : "fluoroscopia")}>
                         {renderMode === "fluoroscopia" ? "Ver anatómico" : "Ver control Rayos X"}
+                      </button>
+                      <button type="button" onClick={copyClinicalReport}>
+                        Copiar reporte clínico
                       </button>
                       <button type="button" className="active" onClick={startGuidedSurgery}>Repetir cirugía 3D</button>
                     </div>
